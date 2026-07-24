@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Kiểu MIME cho file .rdp.
+
+  Ubuntu chưa có sẵn application/x-rdp: gói shared-mime-info của Remmina nhận
+  *.rdp là application/x-remmina với weight 50. Ta khai báo weight 80 để *.rdp
+  nhận đúng kiểu application/x-rdp, nhờ đó nhấn đúp một file .rdp sẽ mở bằng
+  ứng dụng này. Chạy install.sh với tuỳ chọn gỡ cài đặt là mọi thứ trở lại
+  như cũ.
+-->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-rdp">
+    <comment>Remote Desktop connection</comment>
+    <comment xml:lang="vi">Kết nối Remote Desktop</comment>
+    <acronym>RDP</acronym>
+    <expanded-acronym>Remote Desktop Protocol</expanded-acronym>
+    <glob pattern="*.rdp" weight="80"/>
+    <!--
+      File mstsc ghi ra là UTF-16LE có BOM nên bị coi là nhị phân, phần mở rộng
+      quyết định kiểu và weight ở trên thắng. File .rdp dạng UTF-8 thì lại là
+      text thuần: lúc đó glob hoà nhau và bộ đoán kiểu quay sang xét nội dung,
+      chọn kiểu nào là "con" của text/plain — nên phải khai báo cả hai điều
+      dưới đây, không thì file UTF-8 rơi về application/x-remmina.
+    -->
+    <sub-class-of type="text/plain"/>
+    <magic priority="60">
+      <match type="string" value="screen mode id:i:" offset="0:1024"/>
+      <match type="string" value="full address:s:" offset="0:1024"/>
+    </magic>
+    <icon name="application-x-rdp"/>
+    <generic-icon name="text-x-generic"/>
+  </mime-type>
+</mime-info>

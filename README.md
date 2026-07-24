@@ -26,11 +26,44 @@ XWayland. Muốn chỉ định binary khác thì đặt biến môi trường `M
 ## Chạy
 
 ```sh
-python3 -m mstsc_app                      # mở hộp thoại như mstsc không tham số
-python3 -m mstsc_app connection.rdp       # mở file rồi kết nối luôn
-python3 -m mstsc_app /v:pc.fabrikam.com   # kết nối thẳng tới một máy
-python3 -m mstsc_app /edit connection.rdp # chỉ mở ra sửa, không kết nối
+./mstsc                       # chạy thẳng từ thư mục mã nguồn
+./mstsc connection.rdp        # mở file rồi kết nối luôn
+./mstsc /v:pc.fabrikam.com    # kết nối thẳng tới một máy
+./mstsc /edit connection.rdp  # chỉ mở ra sửa, không kết nối
 ```
+
+`python3 -m mstsc_app …` cũng cho kết quả y hệt; script `mstsc` chỉ lo tìm gói
+rồi đặt `PYTHONPATH`.
+
+## Cài đặt
+
+```sh
+./packaging/install.sh              # cài vào ~/.local, không cần sudo
+./packaging/install.sh --uninstall  # gỡ ra
+```
+
+Cài xong thì gõ `mstsc` ở đâu cũng chạy, ứng dụng hiện trong Activities với
+tên *Remote Desktop Connection*, và **nhấn đúp một file `.rdp` sẽ mở bằng ứng
+dụng này**.
+
+| Đường dẫn | Nội dung |
+|---|---|
+| `~/.local/bin/mstsc` | launcher |
+| `~/.local/share/mstsc/mstsc_app/` | mã nguồn |
+| `~/.local/share/applications/com.vietis.mstsc.desktop` | mục trong menu |
+| `~/.local/share/icons/hicolor/scalable/…` | biểu tượng ứng dụng và biểu tượng file `.rdp` |
+| `~/.local/share/mime/packages/com.vietis.mstsc.xml` | kiểu MIME `application/x-rdp` |
+
+Ubuntu chưa có sẵn `application/x-rdp`: gói của Remmina nhận `*.rdp` là
+`application/x-remmina`. Bản khai báo của ta dùng weight 80 (Remmina là 50) nên
+`.rdp` đổi sang `application/x-rdp` cho cả máy — Remmina vẫn mở được file `.rdp`
+bằng menu *Open With*, chỉ không còn là ứng dụng mặc định. Chạy `--uninstall` là
+mọi thứ trở lại như cũ.
+
+File `.rdp` do mstsc ghi là UTF-16LE nên bộ đoán kiểu chỉ cần phần mở rộng, còn
+file `.rdp` dạng UTF-8 là text thuần nên phải có thêm quy tắc *magic* (bắt
+`screen mode id:i:` / `full address:s:`) mới không bị nhận nhầm — cả hai đã có
+trong `packaging/com.vietis.mstsc.xml`.
 
 ### Tham số dòng lệnh
 
@@ -94,6 +127,7 @@ vẫn chạy, chỉ là không nhớ mật khẩu giữa các lần.
 ## Cấu trúc mã nguồn
 
 ```
+mstsc           launcher, chạy được cả trong repo lẫn sau khi cài
 mstsc_app/
   rdpfile.py    đọc/ghi .rdp, giữ nguyên định dạng và khoá lạ
   settings.py   model cấu hình, ánh xạ 1-1 với khoá trong .rdp
@@ -109,6 +143,8 @@ mstsc_app/
     dialogs.py     âm thanh, thiết bị, gateway, đăng nhập, chứng chỉ
     common.py      tiện ích layout kiểu hộp thoại Windows
     tabs/          năm tab
+packaging/      .desktop, kiểu MIME, biểu tượng, install.sh
+tests/          test tự động
 ```
 
 `Settings` là nguồn sự thật duy nhất. Mỗi tab có `load(settings)` và
@@ -116,13 +152,35 @@ mstsc_app/
 model luôn khớp những gì người dùng thấy. `settings.py` giữ nguyên chuỗi tiếng
 Anh gốc của mstsc để mô tả format `.rdp`; bản dịch hiển thị nằm ở lớp UI.
 
+## Test
+
+```sh
+python3 -m unittest discover -s tests -t .
+```
+
+Bốn nhóm:
+
+- **round-trip `.rdp`** — đọc file kiểu Windows ở mọi encoding, ghi lại ra
+  UTF-16LE+BOM/CRLF đúng thứ tự khoá của mstsc, không mất khoá nào kể cả blob
+  `password 51`.
+- **ánh xạ tham số** — mỗi setting sinh đúng cờ FreeRDP nào; kèm một lớp test
+  đưa argv sinh ra cho chính `xfreerdp3` trên máy phân tích để bắt cờ sai cú
+  pháp (tự bỏ qua nếu chưa cài FreeRDP).
+- **mật khẩu** — chạy một binary FreeRDP giả rồi đọc `/proc/<pid>/cmdline` để
+  chắc chắn mật khẩu không lọt ra dòng lệnh, ở cả nhánh FreeRDP 3 lẫn FreeRDP 2.
+- **dòng lệnh** — cú pháp `/v: /f /w: /h: /admin …` và thứ tự ưu tiên so với
+  giá trị đọc từ file.
+
+Phần còn lại phải thử với máy Windows thật: đăng nhập NLA, clipboard hai chiều,
+redirect ổ đĩa, âm thanh, nhiều màn hình, tự kết nối lại khi rớt mạng.
+
 ## Những chỗ chưa làm
 
 - `/restrictedAdmin` nhận cho khỏi báo lỗi nhưng không có tác dụng — FreeRDP
   không có tuỳ chọn tương ứng.
-- Chuyển tiếp vị trí và thiết bị POS đọc/ghi được trong `.rdp` nhưng chưa dịch
-  sang tham số FreeRDP.
+- Chuyển tiếp vị trí, thiết bị POS và camera (`camerastoredirect`) đọc/ghi được
+  trong `.rdp` nhưng chưa dịch sang tham số FreeRDP: FreeRDP 3.30 không có cờ
+  dòng lệnh nào bật kênh camera [MS-RDPECAM].
 - Chưa nhúng phiên vào cửa sổ ứng dụng: FreeRDP mở cửa sổ riêng, có thanh kết
   nối của chính nó. `freerdp.build_args` đã sẵn tham số `parent_window` cho việc
   này.
-- Chưa có file `.desktop` và script cài đặt.

@@ -212,8 +212,9 @@ def build_args(
         a.append("/smartcard")
     if st.redirectcomports:
         a.append("/serial")
-    if st.camerastoredirect.strip() == "*":
-        a.append("/camera")
+    # camerastoredirect: FreeRDP 3.30 không có cờ dòng lệnh nào bật kênh
+    # [MS-RDPECAM] (đã dò cả /camera, +camera, /rdpecam — đều bị từ chối), nên
+    # khoá này chỉ được giữ nguyên trong .rdp chứ chưa chuyển thành tham số.
     a.extend(_drive_args(st.drives))
 
     # ------------------------------------------------------------ trải nghiệm

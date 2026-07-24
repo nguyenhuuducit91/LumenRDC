@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Biểu tượng ứng dụng: màn hình + phích cắm, theo mô-típ icon của mstsc.exe. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <defs>
+    <linearGradient id="screen" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#4aa8f0"/>
+      <stop offset="0.55" stop-color="#1a72c8"/>
+      <stop offset="1" stop-color="#0b4f97"/>
+    </linearGradient>
+    <linearGradient id="bezel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#eef1f4"/>
+      <stop offset="1" stop-color="#b6bfc8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- chân đế -->
+  <path d="M24.6 28h7.8l1.6 6H23z" fill="#95a0aa"/>
+  <rect x="19" y="33.4" width="19" height="3.2" rx="1.6" fill="#77828d"/>
+
+  <!-- thân màn hình -->
+  <rect x="12" y="4" width="33" height="24" rx="2.6"
+        fill="url(#bezel)" stroke="#5f6a75" stroke-width="1.1"/>
+  <rect x="14.6" y="6.6" width="27.8" height="18.8" rx="1"
+        fill="url(#screen)" stroke="#0a4680" stroke-width="0.6"/>
+  <!-- vệt sáng phản chiếu trên mặt kính -->
+  <path d="M14.6 22.4 42.4 8.2v-1.6H33z" fill="#ffffff" opacity="0.13"/>
+
+  <!-- phích cắm mạng, cắm vào cạnh dưới màn hình -->
+  <g transform="translate(14 34) rotate(-40)">
+    <rect x="-8.5" y="-4.2" width="11.5" height="8.4" rx="1.4"
+          fill="#4c5762" stroke="#333c45" stroke-width="0.8"/>
+    <rect x="-4.6" y="-6.1" width="4.4" height="2.1" rx="0.7" fill="#6b7681"/>
+    <rect x="2.6" y="-2.7" width="4.6" height="5.4" rx="0.7"
+          fill="#e0bb52" stroke="#a3841f" stroke-width="0.7"/>
+    <path d="M4 -2.7v5.4M5.6 -2.7v5.4" stroke="#a3841f" stroke-width="0.5"/>
+  </g>
+  <path d="M7.9 39.1C5.2 41.6 4.6 42.8 4.2 45.2" fill="none"
+        stroke="#3d4650" stroke-width="2.6" stroke-linecap="round"/>
+</svg>

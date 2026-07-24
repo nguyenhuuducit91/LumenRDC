@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Remote Desktop Connection
+GenericName=Remote Desktop Client
+GenericName[vi]=Kết nối máy tính từ xa
+Comment=Connect to another computer with Remote Desktop
+Comment[vi]=Kết nối tới máy tính khác bằng Remote Desktop
+# @EXEC@ được install.sh thay bằng đường dẫn tuyệt đối của launcher: phiên
+# desktop không phải lúc nào cũng có ~/.local/bin trong PATH.
+Exec=@EXEC@ %f
+TryExec=@EXEC@
+Icon=com.vietis.mstsc
+Terminal=false
+StartupNotify=true
+# Cả cửa sổ GTK của ta lẫn cửa sổ phiên do FreeRDP mở đều mang WM_CLASS
+# "mstsc" (xem ui/app.py và cờ /wm-class trong freerdp.py), nên chúng gộp
+# chung một biểu tượng trên dock.
+StartupWMClass=mstsc
+Categories=Network;RemoteAccess;GTK;
+MimeType=application/x-rdp;
+Keywords=RDP;Remote;Desktop;Windows;Terminal Server;mstsc;
+Keywords[vi]=RDP;tu xa;remote;may chu;windows;mstsc;

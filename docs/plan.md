@@ -187,3 +187,32 @@ Tuỳ chọn (không bắt buộc): `fonts-selawik` để giống Segoe UI, `wmc
 Phase 1 → Phase 2 → chạy thử thật (verification 1–5) → Phase 3 → đánh giá có nên làm Phase 4 không.
 
 Ước lượng: Phase 1+2 là phần lớn khối lượng (~2500–3500 dòng Python).
+
+---
+
+## Tiến độ
+
+| Phase | Trạng thái |
+|---|---|
+| 1 — Nền tảng | ✅ `rdpfile` / `settings` / `freerdp` / `creds` / `certs` / `session` / `cli` |
+| 2 — GUI clone | ✅ cửa sổ thu gọn ⇄ 5 tab, dialog credential/certificate/gateway/thiết bị. Chưa có `style.css` ép metric Windows |
+| 3 — Tích hợp hệ thống | ✅ launcher `mstsc`, `.desktop`, biểu tượng, MIME `application/x-rdp`, `install.sh` cài vào `~/.local` không cần sudo |
+| 4 — Nhúng phiên | ⏸ chưa làm; `build_args` đã sẵn tham số `parent_window` |
+
+Khác với bản kế hoạch: chuỗi hiển thị trong GUI là **tiếng Việt**, chỉ phần mô tả
+format `.rdp` giữ nguyên tiếng Anh của Microsoft. Không có `strings.py`.
+
+### Verification — đã chạy được gì
+
+| # | Nội dung | Trạng thái |
+|---|---|---|
+| 1 | Round-trip `.rdp` | ✅ tự động (`tests/test_rdpfile.py`) — mọi encoding, giữ khoá lạ và blob `password 51`, ghi ra UTF-16LE+BOM/CRLF đúng thứ tự khoá |
+| 2 | Ánh xạ argv | ✅ tự động (`tests/test_freerdp.py`) — bảng ánh xạ + đưa argv cho `xfreerdp3` phân tích. Đã bắt được một lỗi thật: FreeRDP 3.30 không có cờ `/camera` |
+| 3 | Kết nối thật tới máy Windows | ⏳ **cần bạn cung cấp host/user** |
+| 4 | Mật khẩu không lọt ra `ps` | ✅ tự động (`tests/test_session.py`) — đọc `/proc/<pid>/cmdline` của tiến trình con, cả nhánh FreeRDP 3 lẫn 2 |
+| 5 | Credential trong keyring | ⏳ cần chạy tay với keyring đang mở |
+| 6 | So ảnh chụp từng tab với mstsc | ⏳ chưa làm |
+
+Việc cài đặt lên máy (`packaging/install.sh`) **chưa chạy** — nó đổi kiểu MIME
+của `*.rdp` trên toàn máy nên để bạn tự quyết. Đã thử đầy đủ với `--prefix` vào
+thư mục tạm: cài, gỡ, đăng ký MIME, nhận dạng file `.rdp` ở cả bốn kiểu encoding.
