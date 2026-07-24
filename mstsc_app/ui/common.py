@@ -18,6 +18,15 @@ INDENT = 12
 # Tên biểu tượng ứng dụng, khớp với Icon= trong file .desktop.
 APP_ICON = "com.vietis.mstsc"
 
+def apply_theme_class(window: Gtk.Window) -> None:
+    """Gắn lớp "mstsc" cho một cửa sổ.
+
+    Chỉ có một bảng màu: bản sáng của Windows 11. mstsc trên Windows không có
+    dark mode, nên ở đây cũng không — desktop có để tối thì giao diện vẫn sáng
+    (xem ``app._force_light_theme`` để hiểu vì sao phải ép cả theme GTK).
+    """
+    window.get_style_context().add_class("mstsc")
+
 
 def apply_window_icon(window: Gtk.Window) -> None:
     """Đặt biểu tượng riêng của ứng dụng cho cửa sổ.
@@ -119,34 +128,99 @@ def combo(pairs: list[tuple[int, str]]) -> Gtk.ComboBoxText:
     return cb
 
 
-def host_combo() -> Gtk.ComboBoxText:
+# Model của ô Computer: cột 0 là địa chỉ thật (cũng là chữ đổ vào ô nhập), cột
+# 1 là markup để vẽ trong danh sách thả xuống. Tách hai cột vì máy đã có hồ sơ
+# được in đậm, mà markup thì không được lọt vào ô nhập.
+HOST_VALUE, HOST_MARKUP = 0, 1
+
+
+def host_combo() -> Gtk.ComboBox:
     """Ô "Computer": combo có ô nhập, kèm lớp CSS cho nút mũi tên dính liền.
 
     Không có lớp này thì nút mũi tên rơi vào rule nút thường trong style.css và
     nở ra thành một ô trắng rỗng rộng bằng nút Save.
+
+    Không dùng Gtk.ComboBoxText vì nó chỉ có một cột text, không in đậm riêng
+    từng dòng được.
     """
-    cb = Gtk.ComboBoxText.new_with_entry()
+    store = Gtk.ListStore(str, str)
+    cb = Gtk.ComboBox.new_with_model_and_entry(store)
+    cb.set_entry_text_column(HOST_VALUE)
+    renderer = Gtk.CellRendererText()
+    cb.pack_start(renderer, True)
+    cb.add_attribute(renderer, "markup", HOST_MARKUP)
     cb.get_style_context().add_class("mstsc-combo-entry")
     return cb
 
 
-def fill_host_combo(cb: Gtk.ComboBoxText, current: str) -> None:
+def fill_host_combo(cb: Gtk.ComboBox, current: str) -> None:
     """Đổ danh sách máy đã kết nối vào combo rồi đặt lại chữ đang nhập.
 
     Danh sách gộp MRU và các máy đã có hồ sơ, để mọi máy từng dùng đều chọn
-    lại được. Đặt text sau cùng vì ``remove_all()`` xoá luôn chữ trong ô nhập.
+    lại được; máy đã có hồ sơ in đậm để phân biệt "đã từng kết nối" với "đã lưu
+    thiết lập". Đặt text sau cùng vì xoá model cũng xoá chữ trong ô nhập.
     """
     from .. import config, profiles
 
-    cb.remove_all()
-    seen: list[str] = []
-    for item in list(config.load_recent()) + profiles.hosts():
-        if item and item.lower() not in [s.lower() for s in seen]:
-            seen.append(item)
-            cb.append_text(item)
-    if current and current.lower() not in [s.lower() for s in seen]:
-        cb.prepend_text(current)
+    store = cb.get_model()
+    store.clear()
+    saved = profiles.hosts()
+    saved_lower = {h.lower() for h in saved}
+
+    seen: set[str] = set()
+    items = list(config.load_recent()) + saved
+    if current and current.lower() not in {i.lower() for i in items}:
+        items.insert(0, current)
+    for item in items:
+        if not item or item.lower() in seen:
+            continue
+        seen.add(item.lower())
+        label = escape(item)
+        if item.lower() in saved_lower:
+            label = f"<b>{label}</b>"
+        store.append([item, label])
     cb.get_child().set_text(current or "")
+
+
+def host_combo_text(cb: Gtk.ComboBox) -> str:
+    return cb.get_child().get_text().strip()
+
+
+def attach_host_menu(cb: Gtk.ComboBox, window) -> None:
+    """Thêm mục quản lý máy vào menu chuột phải của ô Computer.
+
+    Dùng tín hiệu ``populate-popup`` của Gtk.Entry thay vì tự bắt nút chuột:
+    như vậy Cut/Copy/Paste vẫn còn, mục của ta nối thêm phía dưới — giống cách
+    Windows thêm mục vào menu ngữ cảnh sẵn có.
+
+    ``window`` là cửa sổ chính; cần ``export_profile``, ``forget_profile`` và
+    ``forget_host``.
+    """
+    from .. import profiles
+
+    def on_populate(entry, menu):
+        host = entry.get_text().strip()
+        if not host or not isinstance(menu, Gtk.Menu):
+            return
+        menu.append(Gtk.SeparatorMenuItem())
+
+        export = Gtk.MenuItem(label="Export settings to an .rdp file...")
+        export.set_sensitive(profiles.exists(host))
+        export.connect("activate", lambda *_: window.export_profile(host))
+        menu.append(export)
+
+        forget = Gtk.MenuItem(label="Delete saved settings for this computer")
+        forget.set_sensitive(profiles.exists(host))
+        forget.connect("activate", lambda *_: window.forget_profile(host))
+        menu.append(forget)
+
+        drop = Gtk.MenuItem(label="Remove from the list")
+        drop.connect("activate", lambda *_: window.forget_host(host))
+        menu.append(drop)
+
+        menu.show_all()
+
+    cb.get_child().connect("populate-popup", on_populate)
 
 
 def combo_get(cb: Gtk.ComboBoxText, default: int = 0) -> int:

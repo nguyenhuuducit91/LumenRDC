@@ -34,6 +34,15 @@ from .tabs import (
 COLLAPSED_SIZE = (430, -1)
 EXPANDED_SIZE = (470, 620)
 
+# mstsc hỏi lại mật khẩu tối đa ba lần rồi mới bỏ cuộc; lần đầu tính luôn vào
+# đây nên còn hai lần gõ lại.
+MAX_AUTH_ATTEMPTS = 3
+
+# Dòng đỏ trong hộp thoại credential khi máy chủ từ chối, nguyên văn mstsc.
+AUTH_FAILED_MESSAGE = "The credentials did not work. Please try again."
+
+
+
 
 class MainWindow(Gtk.ApplicationWindow):
     def __init__(
@@ -55,6 +64,11 @@ class MainWindow(Gtk.ApplicationWindow):
         # Cờ chống đệ quy: nạp hồ sơ -> load_settings -> đổ lại combo -> phát
         # tín hiệu "changed" -> lại nạp hồ sơ.
         self._applying_profile = False
+        # Đếm số lần thử đăng nhập của lần kết nối hiện tại, và vân tay chứng
+        # chỉ đã duyệt — hỏi lại mật khẩu thì dùng lại, khỏi kiểm chứng chỉ lần
+        # nữa (người dùng đã đồng ý rồi).
+        self._auth_attempts = 0
+        self._fingerprint: str | None = None
 
         self.set_resizable(True)
         self.set_default_size(*COLLAPSED_SIZE)
@@ -102,15 +116,8 @@ class MainWindow(Gtk.ApplicationWindow):
     # ------------------------------------------------------------------ dựng UI
 
     def _apply_style_classes(self) -> None:
-        """Đánh dấu cửa sổ để style.css nhận diện.
-
-        Mặc định dùng bảng màu sáng giống Windows; chỉ chuyển sang biến thể tối
-        khi người dùng đặt ``MSTSC_DARK=1``.
-        """
-        ctx = self.get_style_context()
-        ctx.add_class("mstsc")
-        if os.environ.get("MSTSC_DARK"):
-            ctx.add_class("dark")
+        """Đánh dấu cửa sổ để style.css nhận diện. Chỉ có một bảng màu sáng."""
+        c.apply_theme_class(self)
 
     def _build_header(self) -> Gtk.Widget:
         box = c.hbox(spacing=c.MARGIN, margin=c.MARGIN)
@@ -208,6 +215,63 @@ class MainWindow(Gtk.ApplicationWindow):
         finally:
             self._applying_profile = False
         return True
+
+    # ------------------------------------------------- quản lý hồ sơ / lịch sử
+
+    def export_profile(self, host: str) -> None:
+        """Xuất hồ sơ của một máy ra file .rdp bình thường.
+
+        Nạp hồ sơ lên giao diện trước rồi mới mở hộp thoại lưu: người dùng thấy
+        đúng thứ sắp ghi ra, và file sinh ra mở được bằng mstsc trên Windows.
+        """
+        if not profiles.exists(host):
+            self.notify(f"No saved settings for {host}.")
+            return
+        if self.apply_profile(host):
+            self.on_save_as()
+
+    def forget_profile(self, host: str) -> bool:
+        """Xoá hồ sơ của một máy (có hỏi). Không đụng tới lịch sử."""
+        if not dialogs.ask_yes_no(
+            self,
+            "Delete saved settings",
+            f"Delete the settings saved for {host}?\n\n"
+            "The computer stays in the list; only the saved display, device "
+            "and logon options are removed.",
+        ):
+            return False
+        profiles.delete(host)
+        self._refresh_host_lists()
+        self.notify(f"Saved settings for {host} were deleted.")
+        return True
+
+    def forget_host(self, host: str) -> bool:
+        """Bỏ một máy khỏi danh sách, kèm hồ sơ và mật khẩu của nó."""
+        if not dialogs.ask_yes_no(
+            self,
+            "Remove from the list",
+            f"Remove {host} from the list of computers?\n\n"
+            "Saved settings and saved credentials for this computer are "
+            "deleted as well.",
+        ):
+            return False
+        config.remove_recent(host)
+        st = profiles.load(host)
+        if st is not None and not self.public:
+            creds.delete(st)
+        profiles.delete(host)
+        self._refresh_host_lists()
+        self.notify(f"{host} was removed from the list.")
+        return True
+
+    def _refresh_host_lists(self) -> None:
+        """Vẽ lại ô Computer ở cả hai chế độ sau khi danh sách máy đổi."""
+        current = self.settings.full_address
+        self.simple.refresh_hosts(current)
+        for tab, _title in self.tabs:
+            refresh = getattr(tab, "refresh_hosts", None)
+            if refresh is not None:
+                refresh(current)
 
     def remember_profile(self) -> None:
         """Lưu thiết lập hiện tại thành hồ sơ của máy đang nhập."""
@@ -375,6 +439,7 @@ class MainWindow(Gtk.ApplicationWindow):
             return
 
         self._connecting = True
+        self._auth_attempts = 0
         self.connect_btn.set_sensitive(False)
         self._check_certificate()
 
@@ -491,6 +556,8 @@ class MainWindow(Gtk.ApplicationWindow):
 
     def _start_session(self, fingerprint: str | None) -> None:
         st = self.settings
+        self._fingerprint = fingerprint
+        self._auth_attempts += 1
         if not self.public:
             config.add_recent(st.full_address)
             self._save_default_rdp()
@@ -690,9 +757,47 @@ class MainWindow(Gtk.ApplicationWindow):
             app.release()
         self.show()
         self.present()
+        # Sai mật khẩu: mstsc hỏi lại ngay chứ không đẩy ra màn hình lỗi chung.
+        if code == freerdp.EXIT_AUTH_FAILED and self._retry_credentials():
+            return False
         if message:
             dialogs.show_error(self, "The remote session has ended", message)
         return False
+
+    def _retry_credentials(self) -> bool:
+        """Hỏi lại tài khoản/mật khẩu sau khi máy chủ từ chối.
+
+        True nghĩa là đã mở lại phiên; False thì để luồng cũ báo lỗi. Hết lượt
+        thì thôi, đừng để người dùng bị hỏi mãi — quá tam ba bận như mstsc.
+        """
+        if self._auth_attempts >= MAX_AUTH_ATTEMPTS:
+            return False
+        st = self.settings
+        allow_save = creds.is_available() and not self.public
+        answer = dialogs.ask_credentials(
+            self, st, password="", error=AUTH_FAILED_MESSAGE, allow_save=allow_save
+        )
+        if answer is None:
+            return False
+
+        username, domain, password, remember = answer
+        st.username = username
+        if domain:
+            st.domain = domain
+        st.password = password
+        st.save_credentials = remember and allow_save
+        if allow_save:
+            if remember and password:
+                creds.save(st, password)
+            else:
+                # Mật khẩu cũ đã sai: bỏ luôn khỏi keyring, kẻo lần sau lại tự
+                # điền đúng cái sai ấy.
+                creds.delete(st)
+
+        self._connecting = True
+        self.connect_btn.set_sensitive(False)
+        self._start_session(self._fingerprint)
+        return True
 
     def _reset_connect(self) -> None:
         self._connecting = False
@@ -746,6 +851,7 @@ class _SimplePanel(Gtk.Box):
         entry.set_activates_default(True)
         entry.set_placeholder_text("Example: computer.fabrikam.com")
         self.computer.connect("changed", self._on_computer_changed)
+        c.attach_host_menu(self.computer, window)
         self.pack_start(c.field_row("_Computer:", self.computer, labels), False, False, 0)
 
         self.username = Gtk.Entry()
@@ -769,8 +875,11 @@ class _SimplePanel(Gtk.Box):
                 "<small>You will be asked for credentials when you connect.</small>"
             )
 
+    def refresh_hosts(self, current: str) -> None:
+        c.fill_host_combo(self.computer, current)
+
     def store(self, st: Settings) -> None:
-        st.full_address = self.computer.get_child().get_text().strip()
+        st.full_address = c.host_combo_text(self.computer)
         st.set_display_username(self.username.get_text())
 
     def _on_computer_changed(self, combo) -> None:
@@ -781,8 +890,7 @@ class _SimplePanel(Gtk.Box):
         """
         if combo.get_active() < 0:
             return
-        host = combo.get_child().get_text().strip()
-        self.window.apply_profile(host)
+        self.window.apply_profile(c.host_combo_text(combo))
 
 
 class _ProgressDialog(Gtk.Dialog):

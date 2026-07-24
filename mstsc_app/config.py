@@ -51,7 +51,27 @@ def add_recent(host: str) -> list[str]:
     items = [h for h in load_recent() if h.lower() != host.lower()]
     items.insert(0, host)
     items = items[:MAX_RECENT]
+    _write_recent(items)
+    return items
+
+
+def remove_recent(host: str) -> list[str]:
+    """Bỏ một máy khỏi danh sách đã kết nối — tương đương xoá khoá MRU trong
+    registry của Windows. Trả về danh sách còn lại."""
+    host = (host or "").strip()
+    if not host:
+        return load_recent()
+    items = [h for h in load_recent() if h.lower() != host.lower()]
+    _write_recent(items)
+    return items
+
+
+def _write_recent(items: list[str]) -> None:
+    """Ghi cả danh sách xuống đĩa. Danh sách rỗng thì xoá hẳn file cho sạch."""
     try:
+        if not items:
+            os.remove(recent_path())
+            return
         os.makedirs(config_dir(), exist_ok=True)
         tmp = recent_path() + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
@@ -59,7 +79,6 @@ def add_recent(host: str) -> list[str]:
         os.replace(tmp, recent_path())
     except OSError:
         pass
-    return items
 
 
 def clear_recent() -> None:

@@ -264,10 +264,10 @@ class ConnectionBarWindow(Gtk.Window):
         self.set_focus_on_map(False)
         if parent is not None:
             self.set_transient_for(parent)
-        self.get_style_context().add_class("mstsc")
+        from . import common as c
+
+        c.apply_theme_class(self)
         self.get_style_context().add_class("mstsc-connection-window")
-        if os.environ.get("MSTSC_DARK"):
-            self.get_style_context().add_class("dark")
 
         # Nền trong suốt để hai góc dưới bo tròn không lòi ra nền xám của cửa
         # sổ. Không có compositor thì bỏ qua, góc chỉ hơi vuông.
@@ -447,9 +447,7 @@ class SessionWindow(Gtk.Window):
         from . import common as c
 
         c.apply_window_icon(self)
-        self.get_style_context().add_class("mstsc")
-        if os.environ.get("MSTSC_DARK"):
-            self.get_style_context().add_class("dark")
+        c.apply_theme_class(self)
         self._on_disconnect = on_disconnect
         self._fullscreen = False
 

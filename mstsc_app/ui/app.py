@@ -9,7 +9,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk
 from .. import APP_ID, APP_NAME, config, creds
 from ..cli import Options
 from ..settings import Settings
-from . import dialogs
+from . import common, dialogs
 from .main_window import MainWindow
 
 
@@ -37,6 +37,10 @@ class Application(Gtk.Application):
             self.window.options_btn.set_active(True)
         if load_error:
             dialogs.show_error(self.window, "Cannot open file", load_error)
+        elif self.options.open_file:
+            # Desktop action "Open a connection file...": vào thẳng hộp thoại
+            # chọn file, cửa sổ chính vẫn nằm sau đó.
+            GLib.idle_add(self.window.on_open)
         elif self.options.auto_connect:
             GLib.idle_add(self.window.on_connect)
 
@@ -70,20 +74,17 @@ def _install_css() -> None:
     Gtk.StyleContext.add_provider_for_screen(
         screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
     )
-    _prefer_light_theme()
+    _force_light_theme()
 
 
-def _prefer_light_theme() -> None:
-    """Mặc định dùng giao diện sáng giống Windows.
+def _force_light_theme() -> None:
+    """Luôn dùng giao diện sáng, y như mstsc trên Windows.
 
-    style.css áp bảng màu sáng, nhưng vài widget (popup combo, tree, thanh
-    cuộn...) vẫn lấy màu từ theme GTK. Nếu theme nền là bản tối (tên kết thúc
-    ``-dark`` hoặc bật prefer-dark), chữ tối của ta rơi trên nền tối của chúng →
-    khó đọc. Vì vậy ta ép GTK render bản sáng cho *riêng tiến trình này* để mọi
-    widget cùng tông. Đặt ``MSTSC_DARK=1`` để giữ giao diện tối.
+    style.css chỉ tô những widget ta dựng; popup combo, tree, thanh cuộn… vẫn
+    lấy màu từ theme GTK. Desktop để theme tối thì chữ tối của ta rơi trên nền
+    tối của chúng, đọc không nổi — nên ép GTK render bản sáng cho *riêng tiến
+    trình này*. Không đụng tới thiết lập chung của desktop.
     """
-    if os.environ.get("MSTSC_DARK"):
-        return
     settings = Gtk.Settings.get_default()
     if settings is None:
         return

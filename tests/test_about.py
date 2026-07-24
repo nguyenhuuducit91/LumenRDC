@@ -47,16 +47,6 @@ class ContentTest(unittest.TestCase):
             if isinstance(value, str) and not name.startswith("__"):
                 self.assertNotIn("github", value.lower(), f"{name} còn link git")
 
-    def test_features_are_short_enough_for_chips(self):
-        # Chip dài quá thì hàng bị gói xấu; 16 ký tự là vừa cột 420px.
-        for text in about.FEATURES:
-            self.assertLessEqual(len(text), 16, f"chip quá dài: {text}")
-
-    def test_chips_fit_content_width(self):
-        # Mỗi chip phải lọt trong một hàng, kẻo vòng gói rơi vào hàng rỗng.
-        for text in about.FEATURES:
-            self.assertLess(about._chip_width(text), about.CONTENT_MAX_WIDTH)
-
 
 class LanguageTest(unittest.TestCase):
     """Chữ hiển thị phải là tiếng Anh — bắt lỗi sót lại chuỗi tiếng Việt."""
@@ -70,7 +60,6 @@ class LanguageTest(unittest.TestCase):
             about.DONATE_TITLE,
             about.DONATE_TEXT,
             about.FOOTER,
-            *about.FEATURES,
             *(caption for caption, _f in about.DONATE_QR),
         ]
         for text in visible:

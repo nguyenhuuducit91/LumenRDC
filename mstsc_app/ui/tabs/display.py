@@ -66,7 +66,7 @@ class DisplayTab(Gtk.Box):
         self.size_label = c.label("", xalign=0.5)
         disp.pack_start(self.size_label, False, False, 0)
 
-        self.multimon = c.check("Use _all my monitors for the remote session")
+        self.multimon = c.check("Use all my _monitors for the remote session")
         # Đánh đổi có thật, nói thẳng ra thay vì để người dùng thấy giao diện
         # đổi mà không hiểu vì sao — xem embed.should_embed().
         self.multimon.set_tooltip_text(
@@ -113,7 +113,7 @@ class DisplayTab(Gtk.Box):
 
         # ------------------------------------------------------------- linh tinh
         self.connection_bar = c.check(
-            "_Display the connection bar when I use the full screen"
+            "Display the _connection bar when I use the full screen"
         )
         self.pack_start(self.connection_bar, False, False, 0)
 

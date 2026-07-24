@@ -26,6 +26,7 @@ Usage: mstsc [<connection file>] [/v:<server[:port]>] [options]
   /prompt            always ask for credentials
   /public            public mode: do not save passwords or history
   /edit <file>       open an .rdp file for editing without connecting
+  /open              start with the "Open a saved connection" dialog
   /?                 show this help
 """
 
@@ -48,6 +49,7 @@ class Options:
     prompt: bool = False                # /prompt
     public: bool = False                # /public
     edit: bool = False                  # /edit
+    open_file: bool = False             # /open — mở thẳng hộp thoại chọn file
     help: bool = False                  # /? --help
     version: bool = False               # --version
 
@@ -75,6 +77,9 @@ def parse(argv: list[str]) -> Options:
             continue
         if arg == "--version":
             opts.version = True
+            continue
+        if arg == "--open":
+            opts.open_file = True
             continue
         if not arg.startswith("/"):
             if opts.path is not None:
@@ -115,6 +120,9 @@ def parse(argv: list[str]) -> Options:
             opts.restricted_admin = True
         elif name == "public":
             opts.public = True
+        elif name == "open":
+            # Dùng cho desktop action "Open a connection file..." trên dock.
+            opts.open_file = True
         elif name == "edit":
             opts.edit = True
             if value:

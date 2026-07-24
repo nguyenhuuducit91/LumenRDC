@@ -1,8 +1,8 @@
 """Tab About — dựng lại hộp thoại About của RichNote, nhưng là một tab.
 
 Bố cục bám theo bản web: dải đầu màu gradient (logo, tên, phiên bản, một câu
-giới thiệu), rồi tới các chip tính năng, khối "Developer" gồm mấy dòng bấm
-được, khối ủng hộ có hai mã QR, và một dòng chân trang.
+giới thiệu), rồi khối "Developer" gồm mấy dòng bấm được, khối ủng hộ có hai mã
+QR, và một dòng chân trang.
 
 GTK3 CSS không có ``flex``/``text-transform``/``letter-spacing`` nên phần chữ
 đi bằng Pango markup, còn CSS chỉ lo màu nền, bo góc và khoảng đệm (xem khối
@@ -37,17 +37,6 @@ DONATE_TEXT = (
 )
 FOOTER = "Made with ♥ in Vietnam"
 
-# Chip tính năng: đúng những gì bản này làm được, không hứa quá.
-FEATURES = [
-    "FreeRDP 2 & 3",
-    ".rdp files",
-    "Profiles",
-    "Keyring",
-    "Multi-monitor",
-    "Embedded session",
-    "Trusted certs",
-]
-
 # Tên biểu tượng theo theme, kèm đường lui vì không theme nào có đủ.
 ICON_PERSON = ("avatar-default-symbolic", "system-users-symbolic", "contact-new")
 ICON_MAIL = ("mail-unread-symbolic", "mail-send-symbolic", "emblem-mail")
@@ -73,12 +62,6 @@ GAP = 16
 
 def asset(name: str) -> str:
     return os.path.join(ASSETS, name)
-
-
-def _chip_width(text: str) -> int:
-    """Ước lượng bề ngang một chip: chữ nhỏ ~6.5px mỗi ký tự, cộng padding hai
-    bên trong CSS và khoảng cách tới chip kế bên."""
-    return int(len(text) * 6.5) + 24 + 6
 
 
 def _symbolic(names: tuple[str, ...]) -> Gtk.Image:
@@ -110,7 +93,6 @@ class AboutTab(Gtk.ScrolledWindow):
         c.set_margins(column, GAP)
 
         column.pack_start(self._hero(), False, False, 0)
-        column.pack_start(self._chips(), False, False, 0)
         column.pack_start(self._developer(), False, False, 0)
         column.pack_start(self._donate(), False, False, 0)
         column.pack_start(self._footer(), False, False, 0)
@@ -161,39 +143,6 @@ class AboutTab(Gtk.ScrolledWindow):
         tagline.set_max_width_chars(46)
         hero.pack_start(tagline, False, False, 0)
         return frame
-
-    def _chips(self) -> Gtk.Widget:
-        """Chip tính năng, tự xuống dòng và mỗi hàng căn giữa.
-
-        Không dùng Gtk.FlowBox: nó chia cột đều theo chip rộng nhất nên mấy
-        chip ngắn bị đẩy ra xa nhau, trông thưa thớt. Ở đây bề rộng cột đã cố
-        định (CONTENT_MAX_WIDTH) nên tự gói theo bề rộng ước lượng là đủ.
-        """
-        box = c.vbox(spacing=6)
-        box.get_style_context().add_class("mstsc-about-chips")
-
-        row = self._chip_row()
-        used = 0
-        for text in FEATURES:
-            width = _chip_width(text)
-            if used and used + width > CONTENT_MAX_WIDTH:
-                box.pack_start(row, False, False, 0)
-                row = self._chip_row()
-                used = 0
-            chip = Gtk.Label()
-            chip.set_markup(f"<small>{c.escape(text)}</small>")
-            chip.get_style_context().add_class("mstsc-about-chip")
-            row.pack_start(chip, False, False, 0)
-            used += width
-        if row.get_children():
-            box.pack_start(row, False, False, 0)
-        return box
-
-    @staticmethod
-    def _chip_row() -> Gtk.Box:
-        row = c.hbox(spacing=6)
-        row.set_halign(Gtk.Align.CENTER)
-        return row
 
     def _developer(self) -> Gtk.Widget:
         rows = c.vbox(spacing=2)

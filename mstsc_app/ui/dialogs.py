@@ -267,6 +267,13 @@ class GatewayDialog(_SettingsDialog):
         (S.GW_DISABLED, "Do not use an RD Gateway server"),
     ]
 
+    # gatewaycredentialssource — chữ lấy nguyên văn từ mstsc.
+    CRED_SOURCE = [
+        (S.GW_CRED_NTLM, "Ask for password (NTLM)"),
+        (S.GW_CRED_SMARTCARD, "Smart card"),
+        (S.GW_CRED_ANY, "Allow me to select later"),
+    ]
+
     def __init__(self, parent, settings: Settings):
         super().__init__(parent, "RD Gateway Server Settings", settings)
         self.set_default_size(440, -1)
@@ -302,6 +309,15 @@ class GatewayDialog(_SettingsDialog):
             c.field_row("_User name:", self.username, labels), False, False, 0
         )
         logon.pack_start(c.field_row("_Domain:", self.domain, labels), False, False, 0)
+        # Logon method: mstsc cho chọn giữa mật khẩu và smart card. FreeRDP chỉ
+        # làm được nhánh mật khẩu, nhưng khoá vẫn phải round-trip đúng để file
+        # .rdp mang sang Windows không mất thiết lập.
+        self.cred_source = c.combo(self.CRED_SOURCE)
+        c.combo_set(self.cred_source, settings.gatewaycredentialssource)
+        logon.pack_start(
+            c.field_row("Logon _method:", self.cred_source, labels), False, False, 0
+        )
+
         self.same_creds = c.check(
             "Use my RD _Gateway credentials for the remote computer"
         )
@@ -324,6 +340,7 @@ class GatewayDialog(_SettingsDialog):
         st.gatewayhostname = self.hostname.get_text().strip()
         st.gatewayusername = self.username.get_text().strip()
         st.gatewaydomain = self.domain.get_text().strip()
+        st.gatewaycredentialssource = c.combo_get(self.cred_source, S.GW_CRED_ANY)
         st.promptcredentialonce = self.same_creds.get_active()
 
 
@@ -389,8 +406,25 @@ def ask_credentials(
     remember.set_sensitive(allow_save)
     body.pack_start(remember, False, False, 0)
 
+    # "Use a different account": mstsc cho đổi tài khoản ngay tại chỗ thay vì
+    # bắt quay lại tab General. Ở đây nghĩa là xoá trắng hai ô rồi để con trỏ ở
+    # ô tên đăng nhập; bỏ tick Remember me vì mật khẩu đã lưu là của tài khoản
+    # cũ, không phải của tài khoản sắp gõ.
+    def use_other_account(_button):
+        user_entry.set_text("")
+        pass_entry.set_text("")
+        remember.set_active(False)
+        user_entry.grab_focus()
+
+    other = c.button("Use a _different account", use_other_account)
+    other.set_relief(Gtk.ReliefStyle.NONE)
+    other.set_halign(Gtk.Align.START)
+    body.pack_start(other, False, False, 0)
+
     dialog.get_content_area().add(body)
     dialog.show_all()
+    # Đã có tài khoản mà chưa có mật khẩu thì nhảy thẳng vào ô mật khẩu.
+    other.set_visible(bool(st.display_username))
     if st.display_username and not (password or ""):
         pass_entry.grab_focus()
     response = dialog.run()

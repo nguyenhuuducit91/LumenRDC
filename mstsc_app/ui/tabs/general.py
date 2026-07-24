@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from gi.repository import Gtk
 
-from ... import creds
+from ... import creds, profiles
 from ...settings import Settings
 from .. import common as c
 
@@ -29,6 +29,7 @@ class GeneralTab(Gtk.Box):
         self.computer.get_child().set_activates_default(True)
         self.computer.get_child().set_placeholder_text("Example: computer.fabrikam.com")
         self.computer.connect("changed", self._on_computer_changed)
+        c.attach_host_menu(self.computer, host)
         logon.pack_start(c.field_row("_Computer:", self.computer, labels), False, False, 0)
 
         self.username = Gtk.Entry()
@@ -42,11 +43,11 @@ class GeneralTab(Gtk.Box):
         )
         logon.pack_start(self.hint, False, False, 0)
 
-        self.save_creds = c.check("A_llow me to save credentials")
+        self.save_creds = c.check("Allo_w me to save credentials")
         logon.pack_start(self.save_creds, False, False, 0)
 
         self.forget_creds = c.button(
-            "_Delete saved credentials", self._on_forget_credentials
+            "Delete _saved credentials", self._on_forget_credentials
         )
         self.forget_creds.set_halign(Gtk.Align.START)
         self.forget_creds.set_relief(Gtk.ReliefStyle.NONE)
@@ -71,10 +72,10 @@ class GeneralTab(Gtk.Box):
         buttons = c.hbox()
         buttons.pack_start(c.button("Sa_ve", lambda *_: host.on_save()), False, False, 0)
         buttons.pack_start(
-            c.button("Save _As...", lambda *_: host.on_save_as()), False, False, 0
+            c.button("Sav_e As...", lambda *_: host.on_save_as()), False, False, 0
         )
         buttons.pack_start(
-            c.button("_Open...", lambda *_: host.on_open()), False, False, 0
+            c.button("O_pen...", lambda *_: host.on_open()), False, False, 0
         )
         conn.pack_start(buttons, False, False, 0)
 
@@ -97,8 +98,11 @@ class GeneralTab(Gtk.Box):
             )
         self._refresh_forget(st)
 
+    def refresh_hosts(self, current: str) -> None:
+        c.fill_host_combo(self.computer, current)
+
     def store(self, st: Settings) -> None:
-        st.full_address = self.computer.get_child().get_text().strip()
+        st.full_address = c.host_combo_text(self.computer)
         st.set_display_username(self.username.get_text())
         st.save_credentials = self.save_creds.get_active()
 
@@ -129,3 +133,10 @@ class GeneralTab(Gtk.Box):
         self.save_creds.set_active(False)
         self._refresh_forget(st)
         self.host_window.notify("Saved credentials were deleted.")
+
+        # Mật khẩu và thiết lập của một máy thường đi cùng nhau: xoá cái này mà
+        # để lại cái kia là nửa vời. Hỏi riêng thay vì xoá luôn, vì hồ sơ còn
+        # giữ độ phân giải / thiết bị chuyển tiếp mà người dùng có thể muốn giữ.
+        host = st.host
+        if host and profiles.exists(host):
+            self.host_window.forget_profile(host)

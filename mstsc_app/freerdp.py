@@ -377,11 +377,15 @@ NORMAL_EXIT_CODES = frozenset({0, 2, 11, 12})
 # Các mã dưới đây đo trực tiếp trên xfreerdp3 3.30.0 bằng cách tái hiện từng
 # tình huống, không chép từ tài liệu. Mã không có trong bảng sẽ hiển thị kèm
 # phần cuối của stderr để còn lần được nguyên nhân.
+# Sai tài khoản/mật khẩu. Tách thành hằng vì cửa sổ chính bắt riêng mã này để
+# hỏi lại thông tin đăng nhập, đúng như mstsc.
+EXIT_AUTH_FAILED = 134
+
 EXIT_CODES = {
     1: "The session was disconnected.",
     24: "Invalid command line arguments.",
     133: "The server did not accept the selected security method.",
-    134: "Authentication failed: wrong user name or password.",
+    EXIT_AUTH_FAILED: "Authentication failed: wrong user name or password.",
     136: "Credentials are missing.",
     140: "The server name could not be resolved.",
     141: "Cannot connect to the server. Check that the computer is on, "

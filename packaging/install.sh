@@ -6,6 +6,8 @@
 #   ./packaging/install.sh --prefix DIR cài vào chỗ khác
 #   ./packaging/install.sh --no-deps    đừng tự cài FreeRDP, chỉ cảnh báo
 #   ./packaging/install.sh --no-alias   đừng đụng vào ~/.bashrc, ~/.zshrc
+#   ./packaging/install.sh --fonts      cài luôn fonts-selawik, khỏi hỏi
+#   ./packaging/install.sh --no-fonts   đừng hỏi chuyện font
 #   ./packaging/install.sh --uninstall  gỡ ra, trả lại như cũ
 #
 # Thiếu FreeRDP thì script tự gọi "apt install freerdp-x11" (cần sudo).
@@ -37,11 +39,14 @@ prefix=""
 action="install"
 deps=1
 alias_rc=1
+fonts="ask"
 while [ $# -gt 0 ]; do
     case $1 in
         --uninstall|-u) action="uninstall" ;;
         --no-deps)      deps=0 ;;
         --no-alias)     alias_rc=0 ;;
+        --fonts)        fonts="yes" ;;
+        --no-fonts)     fonts="no" ;;
         --prefix=*)     prefix=${1#--prefix=} ;;
         --prefix)
             shift
@@ -228,6 +233,91 @@ elif install_freerdp && have_freerdp; then
 else
     warn "Không cài được FreeRDP tự động — giao diện chạy được nhưng chưa kết nối được."
     warn "Cài tay: sudo apt install freerdp3-x11   (hoặc freerdp2-x11, freerdp-x11)"
+fi
+
+# Phiên bản FreeRDP quyết định đường truyền mật khẩu: bản 3 nhận cả dòng lệnh
+# qua /args-from:stdin, bản 2 chỉ nhận mỗi mật khẩu qua /from-stdin. Cả hai đều
+# chạy được (freerdp.py tự chọn nhánh), nhưng nói ra để ai gặp lỗi còn biết
+# mình đang ở nhánh nào.
+freerdp_binary() {
+    for b in $FREERDP_BINS; do
+        if command -v "$b" >/dev/null 2>&1; then
+            echo "$b"
+            return 0
+        fi
+    done
+    return 1
+}
+
+freerdp_major() {
+    "$1" --version 2>/dev/null |
+        sed -n 's/.*[Vv]ersion \([0-9][0-9]*\).*/\1/p' | head -1
+}
+
+if have_freerdp; then
+    rdp_bin=$(freerdp_binary)
+    rdp_major=$(freerdp_major "$rdp_bin")
+    if [ -z "$rdp_major" ]; then
+        warn "$rdp_bin không báo phiên bản; ứng dụng sẽ tự dò lúc chạy."
+    elif [ "$rdp_major" -ge 3 ] 2>/dev/null; then
+        echo "  ✓ $rdp_bin — FreeRDP $rdp_major, mật khẩu đi qua /args-from:stdin."
+    elif [ "$rdp_major" = 2 ]; then
+        echo "  ✓ $rdp_bin — FreeRDP 2, không có /args-from:stdin nên mật khẩu"
+        echo "    đi qua /from-stdin. Vẫn kín, chỉ là nhánh cũ hơn."
+    else
+        warn "$rdp_bin là FreeRDP $rdp_major — quá cũ, cần bản 2 trở lên."
+        warn "Nâng cấp: sudo apt install freerdp3-x11"
+    fi
+fi
+
+# --------------------------------------------------------------------------
+# Font Selawik — bản MIT của Microsoft khớp metric Segoe UI, có nó thì giao
+# diện gần như trùng khít mstsc. Không bắt buộc: style.css đã khai chuỗi lùi
+# Noto Sans / Cantarell.
+# --------------------------------------------------------------------------
+FONT_PKG="fonts-selawik"
+
+have_selawik() {
+    command -v fc-list >/dev/null 2>&1 || return 1
+    fc-list 2>/dev/null | grep -qi selawik
+}
+
+# Hỏi có/không. Không có bàn phím (chạy trong script, CI) thì coi như "không" —
+# cài đặt không được treo chờ ai đó gõ phím.
+ask_yes_no() {
+    [ -t 0 ] || return 1
+    printf "  ? %s [y/N] " "$1"
+    read -r reply || return 1
+    case $reply in
+        [yY]|[yY][eE][sS]) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+if [ "$fonts" = "no" ] || have_selawik || ! command -v apt-get >/dev/null 2>&1; then
+    :
+elif ! apt-cache show "$FONT_PKG" >/dev/null 2>&1; then
+    # Nhiều bản Ubuntu không đóng gói Selawik (26.04 chẳng hạn) — chỉ mách
+    # đường, không tự tải file từ Internet về máy người dùng.
+    echo "  · Kho apt không có $FONT_PKG. Muốn giao diện khớp Segoe UI hơn nữa"
+    echo "    thì tải Selawik (giấy phép MIT) ở github.com/microsoft/Selawik"
+    echo "    rồi chép .ttf vào ~/.local/share/fonts."
+else
+    want=$fonts
+    if [ "$want" = "ask" ]; then
+        if ask_yes_no "Cài $FONT_PKG để giao diện khớp Segoe UI của Windows?"; then
+            want="yes"
+        else
+            want="no"
+        fi
+    fi
+    if [ "$want" = "yes" ]; then
+        if as_root apt-get install -y "$FONT_PKG"; then
+            echo "  ✓ Đã cài $FONT_PKG."
+        else
+            warn "Không cài được $FONT_PKG; giao diện vẫn chạy với font lùi."
+        fi
+    fi
 fi
 
 # --------------------------------------------------------------------------

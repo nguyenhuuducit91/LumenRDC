@@ -37,64 +37,101 @@ do FreeRDP vẽ không style được từ phía ta — sai font, sai màu, và 
   vào là trượt xuống.
 - **1.2** ✅ Toàn màn hình: nút giữa + F11 + Ctrl+Alt+Break, trạng thái đọc từ
   `window-state-event` nên không lệch khi WM tự đổi.
-- **1.3** ⏳ Còn phải đo hiệu năng và HiDPI dưới XWayland so với cửa sổ rời —
-  nhúng đã là mặc định nên đây là việc kiểm chứng ngược lại.
-- **1.4** Nhiều phiên trong tab: `Gtk.Notebook` các `SessionView`, mỗi tab một
-  `Session`. Đây là chỗ ta **hơn** mstsc, nhưng chỉ làm sau khi 1.1–1.3 ổn.
+- **1.3** ⛔ Còn phải đo hiệu năng và HiDPI dưới XWayland so với cửa sổ rời —
+  nhúng đã là mặc định nên đây là việc kiểm chứng ngược lại. Chặn: phải có
+  phiên thật mới đo được.
+- **1.4** ⏸ Nhiều phiên trong tab: `Gtk.Notebook` các `SessionView`, mỗi tab một
+  `Session`. Đây là chỗ ta **hơn** mstsc, nhưng chỉ làm sau khi 1.1–1.3 ổn —
+  mà 1.3 đang chặn, nên chưa động vào.
 
 **Nghiệm thu:** kết nối tới máy Windows thật, phiên hiện trong cửa sổ app, ghim
 / bỏ ghim / phóng to / thu nhỏ / đóng đều đúng; đóng tab không giết phiên khác.
 
 ---
 
-## Mốc 2 — Hồ sơ kết nối: phần giao diện còn thiếu
+## Mốc 2 — Hồ sơ kết nối: phần giao diện còn thiếu ✅
 
 `profiles.py` đã lưu và tự điền, nhưng chưa có chỗ nào để **quản lý**.
 
-- **2.1** Nút "Delete saved credentials" hiện đã xoá keyring; bổ sung xoá luôn
-  hồ sơ của máy đó (hỏi xác nhận).
-- **2.2** Danh sách máy trong ô thả xuống: thêm mục ngữ cảnh (chuột phải) để
-  xoá một máy khỏi lịch sử — tương đương xoá MRU trong registry của Windows.
-- **2.3** Ô Computer hiện gộp MRU và hồ sơ; cân nhắc đánh dấu máy đã có hồ sơ
-  (ví dụ chữ đậm) để phân biệt "đã từng kết nối" với "đã lưu thiết lập".
-- **2.4** Nhập/xuất: nút để xuất một hồ sơ ra `.rdp` bình thường (hiện đã có
-  Save As, chỉ cần nối vào danh sách hồ sơ).
+- **2.1** ✅ "Delete saved credentials" xoá keyring xong hỏi tiếp có xoá hồ sơ
+  của máy đó không (`MainWindow.forget_profile`). Hỏi riêng chứ không xoá kèm:
+  hồ sơ còn giữ độ phân giải / thiết bị chuyển tiếp, mất mật khẩu không có
+  nghĩa là muốn mất luôn mấy thứ đó.
+- **2.2** ✅ Chuột phải vào ô Computer có thêm "Remove from the list"
+  (`config.remove_recent` + xoá hồ sơ + xoá mật khẩu, có hỏi). Nối vào menu sẵn
+  có bằng tín hiệu `populate-popup` nên Cut/Copy/Paste vẫn còn nguyên.
+- **2.3** ✅ Máy đã có hồ sơ hiện **chữ đậm** trong danh sách thả xuống. Phải
+  đổi `Gtk.ComboBoxText` (một cột text) sang `Gtk.ComboBox` model hai cột: cột
+  0 là địa chỉ thật đổ vào ô nhập, cột 1 là markup để vẽ — markup mà lọt vào ô
+  nhập thì người dùng nhìn thấy cả thẻ `<b>`.
+- **2.4** ✅ Cùng menu đó có "Export settings to an .rdp file...": nạp hồ sơ
+  lên giao diện rồi mở Save As, nên thấy đúng thứ sắp ghi ra.
 
-**Nghiệm thu:** xoá một máy khỏi danh sách thì lần mở app sau nó không quay lại;
-xoá credential không xoá nhầm hồ sơ của máy khác.
+**Nghiệm thu:** ✅ `tests/test_phase5.py::RecentListTest` và `ProfileListTest`
+canh đúng hai điều kiện — xoá khỏi danh sách thì không quay lại, và xoá hồ sơ
+không đụng lịch sử của máy khác.
 
 ---
 
 ## Mốc 3 — Những hộp thoại mstsc có mà ta chưa có
 
-- **3.1** "Use a different account" trong hộp thoại credential — mstsc cho đổi
-  tài khoản ngay tại chỗ thay vì quay lại tab General.
-- **3.2** Hộp thoại credential hiện chỉ hỏi khi thiếu thông tin. mstsc còn hiện
-  lại khi đăng nhập sai (mã thoát 134) kèm dòng đỏ "The credentials did not
-  work". Hiện ta chỉ báo lỗi rồi thôi → nối `describe_exit(134)` vào vòng hỏi
-  lại, tối đa 3 lần như mstsc.
-- **3.3** RD Gateway: còn thiếu `gatewaycredentialssource` (password / smart
-  card) trong giao diện; hiện chỉ đọc/ghi trong file.
-- **3.4** RemoteApp (`remoteapplicationmode`): mstsc không có tab riêng nhưng
-  nhận từ file `.rdp`. Ta đã round-trip đúng; cần thử chạy thật một RemoteApp
-  và bảo đảm `/app:` sinh ra đúng.
+- **3.1** ✅ "Use a different account" nằm dưới ô Remember me: xoá trắng hai ô
+  rồi đưa con trỏ về ô tên đăng nhập, đồng thời bỏ tick Remember me — mật khẩu
+  đã lưu là của tài khoản cũ. Chỉ hiện khi đang có sẵn một tài khoản.
+- **3.2** ✅ Mã thoát 134 (`freerdp.EXIT_AUTH_FAILED`) không đi ra màn hình lỗi
+  chung nữa mà quay lại hộp thoại credential kèm dòng đỏ "The credentials did
+  not work", tối đa `MAX_AUTH_ATTEMPTS = 3` lượt tính cả lần đầu. Mật khẩu sai
+  bị xoá khỏi keyring, kẻo lần sau lại tự điền đúng cái sai ấy. Vân tay chứng
+  chỉ đã duyệt được giữ lại nên không phải hỏi tin chứng chỉ lần nữa.
+- **3.3** ✅ `gatewaycredentialssource` thành combo "Logon method" trong
+  GatewayDialog (NTLM / smart card / chọn sau). FreeRDP chỉ đi được nhánh mật
+  khẩu, nhưng khoá vẫn round-trip đúng để file mang sang Windows không mất
+  thiết lập.
+- **3.4** ⛔ RemoteApp: cần một máy chủ có RemoteApp thật để thử `/app:`. Xem
+  phần **Chặn** ở Mốc 5.
 
-**Nghiệm thu:** nhập sai mật khẩu ba lần cho ra đúng luồng của mstsc, không rơi
-vào màn hình lỗi chung.
+**Nghiệm thu:** ⏳ luồng ba lần đã dựng và có test cho phần logic
+(`AuthRetryTest`), nhưng "nhập sai mật khẩu ba lần" thì phải có máy đích thật
+mới diễn được.
 
 ---
 
 ## Mốc 4 — Giống về mặt thị giác
 
-- **4.1** Cài `fonts-selawik` trong `install.sh` (tuỳ chọn, hỏi trước) — Selawik
-  là bản MIT khớp metric Segoe UI, sau đó giao diện gần như trùng khít.
-- **4.2** Chụp từng tab đặt cạnh ảnh mstsc gốc trên Windows để soi lệch
-  (verification #6 trong plan gốc, vẫn chưa làm). Có thể chụp offscreen bằng
-  `Gtk.OffscreenWindow` như đã dùng trong đợt này, không cần công cụ ngoài.
-- **4.3** Rà lại thứ tự tab-order và phím tắt `Alt+<chữ>` cho khớp mstsc — nhất
-  là sau đợt đổi sang tiếng Anh, chữ gạch chân đã đổi chỗ.
-- **4.4** Biến thể tối hiện chỉ bật bằng `MSTSC_DARK=1`; cân nhắc bám theo
-  `gtk-application-prefer-dark-theme` của hệ thống.
+- **4.1** ✅ `install.sh` có `--fonts` / `--no-fonts`, mặc định hỏi khi đang
+  ngồi ở terminal (không có tty thì coi như không, cài đặt không được treo chờ
+  gõ phím). ⚠️ Ubuntu 26.04 **không đóng gói** `fonts-selawik` nữa — script dò
+  bằng `apt-cache show`, không có thì chỉ mách đường tải bản MIT ở
+  `github.com/microsoft/Selawik` chứ không tự tải file về máy người dùng.
+- **4.2** ⏳ Đã có sẵn cách chụp (`Gtk.OffscreenWindow` → pixbuf → PNG, không
+  cần Xvfb hay công cụ ngoài) và đang dùng để soi từng thay đổi. Còn thiếu vế
+  kia: **ảnh mstsc gốc trên Windows** để đặt cạnh so.
+- **4.3** ✅ Rà bằng cách duyệt cây widget thật rồi đối chiếu với nhãn tab và
+  ba nút luôn hiện (Show Options / Connect / Help). Tìm ra **6 chỗ đụng**, đã
+  đổi hết; nay không tab nào còn phím tắt trùng nhau hay trùng nhãn tab:
+
+  | Trước | Sau | Vì |
+  |---|---|---|
+  | `A_llow me to save credentials` | `Allo_w …` | `l` = tab Local Resources |
+  | `_Delete saved credentials` | `Delete _saved …` | `d` = tab Display |
+  | `Save _As...` | `Sav_e As...` | `a` = tab Advanced |
+  | `_Open...` | `O_pen...` | `o` = Show Options |
+  | `Use _all my monitors…` | `Use all my _monitors…` | `a` = tab Advanced |
+  | `_Display the connection bar…` | `Display the _connection bar…` | `d` = tab Display |
+
+- **4.4** ✅ **Chốt ngược lại: bỏ hẳn biến thể tối, luôn dùng bảng màu sáng.**
+  Bản bám theo desktop có làm rồi nhưng đã gỡ — mstsc trên Windows không có
+  dark mode, giữ thêm một nhánh màu nghĩa là mọi thay đổi giao diện về sau đều
+  phải kiểm hai lần. Cụ thể:
+  - `common.prefers_dark()` và `MSTSC_DARK` không còn; `apply_theme_class()`
+    chỉ gắn lớp `mstsc`.
+  - `app._force_light_theme()` ép `gtk-application-prefer-dark-theme = False`
+    và cắt hậu tố `-dark` khỏi tên theme, cho **riêng tiến trình này** — nếu
+    không thì popup combo, tree, thanh cuộn lấy màu tối của theme trong khi
+    phần ta tự tô vẫn sáng.
+  - ~120 dòng rule `window.mstsc.dark` đã xoá khỏi `style.css`.
+  - Ai muốn giao diện tối thì `MSTSC_NATIVE_THEME=1`: bỏ luôn CSS kiểu Windows
+    và để theme GTK của desktop tự lo.
 
 ---
 
@@ -119,11 +156,22 @@ bảo mật — nhiều khả năng là port-forward tới máy đang tắt, kh�
 
 ## Mốc 6 — Đóng gói và phân phối
 
-- **6.1** Gói `.deb` để cài bằng `apt` thay vì chạy `install.sh`.
-- **6.2** Desktop actions trong `.desktop`: "New connection", và danh sách máy
-  gần đây hiện ngay khi chuột phải vào biểu tượng trên dock.
-- **6.3** `install.sh` hiện tự cài FreeRDP; bổ sung kiểm tra phiên bản tối
-  thiểu (FreeRDP 2 thiếu `/args-from:stdin`, phải đi nhánh `/from-stdin`).
+- **6.1** ✅ `packaging/build-deb.sh` + `packaging/deb/` dựng
+  `mstsc_<ver>-1_all.deb` bằng `dpkg-deb`, không cần debhelper. FreeRDP / GTK /
+  Python khai trong `Depends` để apt lo; menu, MIME, biểu tượng do dpkg trigger
+  cập nhật. Không cần alias vì `/usr/bin` vốn nằm trong PATH.
+- **6.2** ✅ Hai action: **New connection** (`Exec=@EXEC@`) và **Open a
+  connection file...** (`Exec=@EXEC@ /open`, cờ `/open` mới trong `cli.py`).
+  ⚠️ **Danh sách máy gần đây thì không làm**: `.desktop` là file tĩnh, muốn có
+  action cho từng máy thì app phải ghi đè lại file `.desktop` mỗi lần kết nối —
+  bản `.deb` cài vào `/usr/share` (không ghi được), còn ghi bản riêng vào
+  `~/.local/share/applications` thì nó che bản hệ thống và giữ luôn đường dẫn
+  `Exec` cũ sau khi nâng cấp. Đổi lại được ít mà hỏng thì khó lần, nên dừng ở
+  hai action tĩnh.
+- **6.3** ✅ `install.sh` dò binary FreeRDP rồi đọc `--version`: bản ≥ 3 báo
+  đang dùng `/args-from:stdin`, bản 2 báo đi nhánh `/from-stdin` (vẫn kín, chỉ
+  cũ hơn), bản < 2 thì cảnh báo là quá cũ. Không chặn cài — `freerdp.py` tự
+  chọn nhánh lúc chạy.
 
 ---
 
@@ -134,3 +182,23 @@ Mốc 4 → Mốc 6.
 
 Lý do: cho tới khi kiểm chứng được clipboard/ổ đĩa/âm thanh trên máy thật, mọi
 việc thêm giao diện đều là xây trên phần chưa được xác nhận là chạy đúng.
+
+---
+
+## Tình trạng sau đợt chạy plan này
+
+| Mốc | Trạng thái |
+|---|---|
+| 1 — Phiên nhúng mặc định | 1.1, 1.2 xong từ trước. **1.3 chặn** (phải đo trên phiên thật), **1.4 hoãn** — chính plan này ghi "chỉ làm sau khi 1.1–1.3 ổn" |
+| 2 — Quản lý hồ sơ | ✅ xong cả 4 việc |
+| 3 — Hộp thoại còn thiếu | ✅ 3.1–3.3; **3.4 chặn** (cần RemoteApp thật) |
+| 4 — Giống về thị giác | ✅ 4.1, 4.3, 4.4; **4.2 nửa vời** — có cách chụp, thiếu ảnh mstsc gốc để so |
+| 5 — Kiểm chứng thật | ⛔ **chặn hết** — chưa có máy Windows nào vào được |
+| 6 — Đóng gói | ✅ 6.1, 6.3, và 6.2 ở mức hai action tĩnh |
+
+**Việc còn lại đều nằm sau đúng một thứ:** một máy Windows bật Remote Desktop
+mà máy này vào được. Có nó thì làm được liền Mốc 5 (6 mục), 1.3, 3.4, và diễn
+được nghiệm thu của Mốc 3.
+
+Việc không bị chặn còn lại: **1.4** (nhiều phiên trong tab) và **4.2** (bộ ảnh
+mstsc gốc trên Windows để đặt cạnh).

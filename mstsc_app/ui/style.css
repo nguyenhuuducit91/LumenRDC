@@ -6,6 +6,11 @@
  * Ưu tiên nạp là STYLE_PROVIDER_PRIORITY_APPLICATION nên vẫn thấp hơn CSS do
  * người dùng đặt tay, và không đụng tới theme của các ứng dụng khác.
  *
+ * Chỉ có một bảng màu: bản sáng của Windows 11. mstsc không có dark mode nên
+ * ta cũng không — desktop để theme tối thì app vẫn sáng, và app.py ép luôn
+ * theme GTK về bản sáng cho riêng tiến trình này để popup combo, tree, thanh
+ * cuộn… không lệch tông.
+ *
  * Font: mstsc dùng Segoe UI 9pt. Trên Linux thường không có Segoe UI; ta khai
  * báo cả chuỗi fallback metric-compatible (Selawik — MIT) rồi tới Noto Sans /
  * Cantarell. Cài `fonts-selawik` để giống gần như tuyệt đối.
@@ -250,7 +255,7 @@ window.mstsc .mstsc-connection-bar button.mstsc-close:hover {
 
 /* -------------------------------------------------------------------------
  * Tab About. Dựng lại hộp thoại About của RichNote: dải đầu gradient xanh,
- * chip bo tròn, mấy dòng liên hệ bấm được, khối ủng hộ nền cam nhạt.
+ * mấy dòng liên hệ bấm được, khối ủng hộ nền cam nhạt.
  *
  * GTK3 CSS không có text-transform/letter-spacing, phần chữ đã lo bằng Pango
  * markup bên tabs/about.py; ở đây chỉ còn màu nền, bo góc và khoảng đệm.
@@ -276,13 +281,6 @@ window.mstsc .mstsc-about-ver {
     background-color: alpha(#ffffff, 0.22);
     border-radius: 999px;
     padding: 2px 11px;
-}
-
-window.mstsc .mstsc-about-chip {
-    background-color: #e8f1fd;
-    color: #0067c0;
-    border-radius: 999px;
-    padding: 4px 12px;
 }
 
 /* Tiêu đề nhỏ trên mỗi khối. */
@@ -342,129 +340,3 @@ window.mstsc .mstsc-about-qr-cap {
     color: #b07a3a;
 }
 
-/* -------------------------------------------------------------------------
- * Biến thể tối: khi người dùng chạy GTK theme tối, giữ độ tương phản đọc được
- * thay vì ép nền trắng chói. Windows 11 mstsc không có dark mode thật, nhưng ta
- * lịch sự với desktop tối của Linux.
- * ------------------------------------------------------------------------- */
-window.mstsc.dark,
-window.mstsc.dark .background {
-    background-color: #202020;
-    color: #eaeaea;
-}
-
-window.mstsc.dark notebook,
-window.mstsc.dark notebook > stack,
-window.mstsc.dark notebook > header {
-    background-color: #202020;
-}
-
-window.mstsc.dark label {
-    color: #eaeaea;
-}
-
-window.mstsc.dark notebook > header > tabs > tab:checked {
-    background-color: #2b2b2b;
-    border-color: #3a3a3a;
-    border-bottom-color: #2b2b2b;
-}
-
-window.mstsc.dark entry,
-window.mstsc.dark combobox entry {
-    background-color: #2b2b2b;
-    color: #eaeaea;
-    border-color: #3a3a3a;
-}
-
-window.mstsc.dark button:not(.titlebutton) {
-    background-color: #2d2d2d;
-    color: #eaeaea;
-    border-color: #3a3a3a;
-}
-
-window.mstsc.dark combobox.mstsc-combo-entry button.combo {
-    background-color: #2d2d2d;
-    border-color: #3a3a3a;
-    color: #eaeaea;
-}
-
-window.mstsc.dark combobox.mstsc-combo-entry button.combo:hover {
-    background-color: #383838;
-}
-
-/* Giữ nút Kết nối xanh accent ở chế độ tối: cần specificity cao hơn
- * ".dark button" ở trên (cùng hạng thì rule sau thắng). */
-window.mstsc.dark button.suggested-action {
-    background-color: #0067c0;
-    border-color: #0067c0;
-    color: #ffffff;
-}
-
-window.mstsc.dark button.suggested-action:hover {
-    background-color: #0078d4;
-    border-color: #0078d4;
-}
-
-window.mstsc.dark frame > label,
-window.mstsc.dark .mstsc-title {
-    color: #4cc2ff;
-}
-
-window.mstsc.dark .dim-label {
-    color: #9a9a9a;
-}
-
-/* Tab About ở chế độ tối: giữ nguyên dải gradient (nó vốn đã tối và chữ
- * trắng), chỉ hạ độ chói của mấy khối nền sáng. */
-window.mstsc.dark .mstsc-about-chip {
-    background-color: #1e3a5f;
-    color: #4cc2ff;
-}
-
-/* Rule ".dark button" ở trên có specificity cao hơn nên dòng liên hệ bị dính
- * nền nút; trả nó về phẳng, chỉ sáng lên khi rê chuột. */
-window.mstsc.dark button.mstsc-about-row:not(.titlebutton) {
-    background-color: transparent;
-    background-image: none;
-    border: none;
-    box-shadow: none;
-}
-
-window.mstsc.dark button.mstsc-about-row:not(.titlebutton):hover {
-    background-color: #2d2d2d;
-}
-
-window.mstsc.dark .mstsc-about-link {
-    color: #4cc2ff;
-}
-
-window.mstsc.dark .mstsc-about-h3 {
-    color: #9a9a9a;
-}
-
-window.mstsc.dark .mstsc-about-card {
-    background-color: #262626;
-    border-color: #3a3a3a;
-}
-
-window.mstsc.dark .mstsc-about-donate {
-    background-color: #2a2118;
-    border-color: #4a3a26;
-}
-
-window.mstsc.dark .mstsc-about-donate-head {
-    color: #ff9d4d;
-}
-
-window.mstsc.dark .mstsc-about-donate label {
-    color: #c8b8a2;
-}
-
-window.mstsc.dark .mstsc-about-qr {
-    background-color: #ffffff;   /* mã QR phải nền trắng mới quét được */
-    border-color: #3a3a3a;
-}
-
-window.mstsc.dark .mstsc-about-qr-cap {
-    color: #d9a566;
-}
