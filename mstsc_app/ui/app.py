@@ -70,6 +70,27 @@ def _install_css() -> None:
     Gtk.StyleContext.add_provider_for_screen(
         screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
     )
+    _prefer_light_theme()
+
+
+def _prefer_light_theme() -> None:
+    """Mặc định dùng giao diện sáng giống Windows.
+
+    style.css áp bảng màu sáng, nhưng vài widget (popup combo, tree, thanh
+    cuộn...) vẫn lấy màu từ theme GTK. Nếu theme nền là bản tối (tên kết thúc
+    ``-dark`` hoặc bật prefer-dark), chữ tối của ta rơi trên nền tối của chúng →
+    khó đọc. Vì vậy ta ép GTK render bản sáng cho *riêng tiến trình này* để mọi
+    widget cùng tông. Đặt ``MSTSC_DARK=1`` để giữ giao diện tối.
+    """
+    if os.environ.get("MSTSC_DARK"):
+        return
+    settings = Gtk.Settings.get_default()
+    if settings is None:
+        return
+    settings.set_property("gtk-application-prefer-dark-theme", False)
+    name = settings.get_property("gtk-theme-name") or ""
+    if name.endswith("-dark"):
+        settings.set_property("gtk-theme-name", name[: -len("-dark")])
 
 
 def _initial_settings(opts: Options) -> tuple[Settings, str | None]:

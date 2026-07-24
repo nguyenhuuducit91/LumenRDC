@@ -92,13 +92,14 @@ class MainWindow(Gtk.ApplicationWindow):
     # ------------------------------------------------------------------ dựng UI
 
     def _apply_style_classes(self) -> None:
-        """Đánh dấu cửa sổ để style.css nhận diện; thêm .dark nếu theme tối."""
+        """Đánh dấu cửa sổ để style.css nhận diện.
+
+        Mặc định dùng bảng màu sáng giống Windows; chỉ chuyển sang biến thể tối
+        khi người dùng đặt ``MSTSC_DARK=1``.
+        """
         ctx = self.get_style_context()
         ctx.add_class("mstsc")
-        gtk_settings = Gtk.Settings.get_default()
-        if gtk_settings is not None and gtk_settings.get_property(
-            "gtk-application-prefer-dark-theme"
-        ):
+        if os.environ.get("MSTSC_DARK"):
             ctx.add_class("dark")
 
     def _build_header(self) -> Gtk.Widget:

@@ -208,7 +208,7 @@ format `.rdp` giữ nguyên tiếng Anh của Microsoft. Không có `strings.py`
 |---|---|---|
 | 1 | Round-trip `.rdp` | ✅ tự động (`tests/test_rdpfile.py`) — mọi encoding, giữ khoá lạ và blob `password 51`, ghi ra UTF-16LE+BOM/CRLF đúng thứ tự khoá |
 | 2 | Ánh xạ argv | ✅ tự động (`tests/test_freerdp.py`) — bảng ánh xạ + đưa argv cho `xfreerdp3` phân tích. Đã bắt được một lỗi thật: FreeRDP 3.30 không có cờ `/camera` |
-| 3 | Kết nối thật tới máy Windows | ⏳ **cần bạn cung cấp host/user** (gồm cả phiên nhúng `MSTSC_EMBED=1`) |
+| 3 | Kết nối thật tới máy chủ RDP | ✅ **đã chạy** (10.1.54.105, NLA + domain): xác thực qua, phiên desktop lên và giữ ổn định >20s, ghim cert bằng `/cert:fingerprint`, clipboard bật, mật khẩu **không** lọt `/proc/cmdline`. Chưa kiểm sâu: clipboard 2 chiều theo nội dung, redirect ổ đĩa/âm thanh, multimon, auto-reconnect khi rớt mạng, và phiên nhúng `MSTSC_EMBED=1` |
 | 4 | Mật khẩu không lọt ra `ps` | ✅ tự động (`tests/test_session.py`) — đọc `/proc/<pid>/cmdline` của tiến trình con, cả nhánh FreeRDP 3 lẫn 2 |
 | 5 | Credential trong keyring | ⏳ cần chạy tay với keyring đang mở |
 | 6 | So ảnh chụp từng tab với mstsc | ⏳ chưa làm (style.css đã xong, còn bước chụp đối chiếu) |

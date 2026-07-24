@@ -37,8 +37,10 @@ window.mstsc combobox entry:focus {
     border-color: #0067c0;      /* accent xanh Windows 11 */
 }
 
-/* Nút thường: cao ~23px, bo góc, nền xám nhạt. */
-window.mstsc button {
+/* Nút thường: cao ~23px, bo góc, nền xám nhạt.
+ * :not(.titlebutton) — không đụng tới nút thu nhỏ/phóng to/đóng trên thanh tiêu
+ * đề, để chúng giữ nguyên kiểu mặc định của hệ điều hành. */
+window.mstsc button:not(.titlebutton) {
     border-radius: 4px;
     padding: 3px 12px;
     min-height: 23px;
@@ -49,16 +51,16 @@ window.mstsc button {
     color: #1a1a1a;
 }
 
-window.mstsc button:hover {
+window.mstsc button:not(.titlebutton):hover {
     background-color: #f0f6fc;
     border-color: #c0dcf0;
 }
 
-window.mstsc button:active {
+window.mstsc button:not(.titlebutton):active {
     background-color: #e5f1fb;
 }
 
-window.mstsc button:disabled {
+window.mstsc button:not(.titlebutton):disabled {
     color: #a0a0a0;
     background-color: #f5f5f5;
 }
@@ -99,7 +101,13 @@ window.mstsc frame > border {
     border-radius: 6px;
 }
 
-/* Notebook (5 tab): thanh tab liền mạch với nội dung, tab đang chọn nổi lên. */
+/* Notebook (5 tab): thanh tab liền mạch với nội dung, tab đang chọn nổi lên.
+ * Phủ nền cho cả trang nội dung để không lộ nền theme (tránh lệch sáng/tối). */
+window.mstsc notebook,
+window.mstsc notebook > stack {
+    background-color: #f3f3f3;
+}
+
 window.mstsc notebook > header {
     background-color: #f3f3f3;
 }
@@ -162,6 +170,22 @@ window.mstsc.dark .background {
     color: #eaeaea;
 }
 
+window.mstsc.dark notebook,
+window.mstsc.dark notebook > stack,
+window.mstsc.dark notebook > header {
+    background-color: #202020;
+}
+
+window.mstsc.dark label {
+    color: #eaeaea;
+}
+
+window.mstsc.dark notebook > header > tabs > tab:checked {
+    background-color: #2b2b2b;
+    border-color: #3a3a3a;
+    border-bottom-color: #2b2b2b;
+}
+
 window.mstsc.dark entry,
 window.mstsc.dark combobox entry {
     background-color: #2b2b2b;
@@ -169,10 +193,23 @@ window.mstsc.dark combobox entry {
     border-color: #3a3a3a;
 }
 
-window.mstsc.dark button {
+window.mstsc.dark button:not(.titlebutton) {
     background-color: #2d2d2d;
     color: #eaeaea;
     border-color: #3a3a3a;
+}
+
+/* Giữ nút Kết nối xanh accent ở chế độ tối: cần specificity cao hơn
+ * ".dark button" ở trên (cùng hạng thì rule sau thắng). */
+window.mstsc.dark button.suggested-action {
+    background-color: #0067c0;
+    border-color: #0067c0;
+    color: #ffffff;
+}
+
+window.mstsc.dark button.suggested-action:hover {
+    background-color: #0078d4;
+    border-color: #0078d4;
 }
 
 window.mstsc.dark frame > label,

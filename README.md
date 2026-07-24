@@ -29,6 +29,7 @@ XWayland. Muốn chỉ định binary khác thì đặt biến môi trường `M
 |---|---|
 | `MSTSC_FREERDP` | Đường dẫn binary FreeRDP muốn dùng, bỏ qua bước tự dò |
 | `MSTSC_NATIVE_THEME=1` | Giữ giao diện GTK gốc, không nạp `style.css` ép metric Windows |
+| `MSTSC_DARK=1` | Dùng biến thể tối. Mặc định là **giao diện sáng giống Windows** — kể cả khi theme GTK của hệ thống đang tối, ứng dụng tự ép bản sáng cho riêng tiến trình của mình |
 | `MSTSC_EMBED=1` | Bật chế độ nhúng phiên (thử nghiệm): phiên hiển thị trong cửa sổ của app kèm thanh kết nối tự vẽ. Cần X11/XWayland; tự lùi về cửa sổ rời nếu không lấy được XID |
 
 ## Chạy
