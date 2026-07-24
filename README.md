@@ -161,17 +161,13 @@ it? That step is skipped.
 | --- | --- | --- |
 | <img src="docs/img/01-connect.png" width="260" /> | <img src="docs/img/02-display.png" width="260" /> | <img src="docs/img/03-local-resources.png" width="260" /> |
 
-| Experience | Advanced | About |
-| --- | --- | --- |
-| <img src="docs/img/04-experience.png" width="260" /> | <img src="docs/img/05-advanced.png" width="260" /> | <img src="docs/img/06-about.png" width="260" /> |
+| Experience | Advanced |
+| --- | --- |
+| <img src="docs/img/04-experience.png" width="260" /> | <img src="docs/img/05-advanced.png" width="260" /> |
 
 The connection bar, drawn by the app rather than by FreeRDP:
 
 <img src="docs/img/07-connection-bar.png" alt="Connection bar" width="540" />
-
-A dark desktop gets a dark app:
-
-<img src="docs/img/08-dark.png" alt="Dark theme" width="420" />
 
 ---
 
