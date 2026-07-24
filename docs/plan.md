@@ -97,7 +97,7 @@ Viết lại lõi giao thức RDP từ đầu là bất khả thi (NLA/CredSSP, 
 | `authentication level:i:0/1/2` | `/cert:ignore` / mặc định / `+cert-deny-untrusted`-tương đương |
 | `enablecredsspsupport:i:0` | `/sec:tls` (mặc định `nla`) |
 | `autoreconnection enabled:i:1` | `+auto-reconnect` |
-| `displayconnectionbar` + `pinconnectionbar` | `/floatbar:sticky:on\|off,default:visible,show:fullscreen` |
+| `displayconnectionbar` + `pinconnectionbar` | `/floatbar:sticky:on\|off,default:visible,show:always` (chỉ ở chế độ cửa sổ rời; khi nhúng thì thanh do app tự vẽ) |
 | `alternate shell` / `shell working directory` | `/shell:` `/shell-dir:` |
 | `remoteapplicationmode:i:1` | `/app:program:...,name:...,cmd:...` |
 | `gatewayhostname` + `gatewayusagemethod` | `/g:` `/gu:` `/gd:` `/gt:auto` |
@@ -197,7 +197,7 @@ Phase 1 → Phase 2 → chạy thử thật (verification 1–5) → Phase 3 →
 | 1 — Nền tảng | ✅ `rdpfile` / `settings` / `freerdp` / `creds` / `certs` / `session` / `cli` |
 | 2 — GUI clone | ✅ cửa sổ thu gọn ⇄ 5 tab, dialog credential/certificate/gateway/thiết bị. ✅ `style.css` ép metric/màu Windows 11 (`mstsc_app/ui/style.css`, nạp trong `ui/app.py`, tắt bằng `MSTSC_NATIVE_THEME=1`, có biến thể tối) |
 | 3 — Tích hợp hệ thống | ✅ launcher `mstsc`, `.desktop`, biểu tượng, MIME `application/x-rdp`, `install.sh` cài vào `~/.local` không cần sudo |
-| 4 — Nhúng phiên | 🧪 khung nhúng opt-in (`MSTSC_EMBED=1`): `ui/embed.py` — ép `GDK_BACKEND=x11`, `Gtk.Socket` lấy XID → `/parent-window`, cửa sổ phiên có thanh kết nối tự vẽ (tên máy + thu nhỏ + ngắt), tự fallback về cửa sổ rời khi không phải X11/không lấy được XID. Đã verify plumbing (XID + ngắt) dưới XWayland; phiên trực tiếp cần FreeRDP + máy chủ thật (mục B). Chưa có: nhiều phiên trong tab, tinh chỉnh HiDPI/hiệu năng |
+| 4 — Nhúng phiên | ✅ **bật mặc định** (tắt bằng `MSTSC_EMBED=0`): `ui/embed.py` — ép `GDK_BACKEND=x11`, `Gtk.Socket` lấy XID → `/parent-window`, cửa sổ phiên có thanh kết nối tự vẽ (tên máy + thu nhỏ + ngắt), tự fallback về cửa sổ rời khi không phải X11/không lấy được XID. Đã verify plumbing (XID + ngắt) dưới XWayland; phiên trực tiếp cần FreeRDP + máy chủ thật (mục B). Chưa có: nhiều phiên trong tab, tinh chỉnh HiDPI/hiệu năng |
 
 Chuỗi hiển thị trong GUI là **tiếng Anh**, dùng nguyên văn của mstsc ở những
 chỗ có bản gốc. Không có `strings.py` — chuỗi nằm ngay tại chỗ dựng widget.

@@ -60,6 +60,7 @@ class Session:
         password: str | None = None,
         cert_fingerprint: str | None = None,
         parent_window: int | None = None,
+        floatbar: bool = True,
         window_title: str | None = None,
         on_exit: Callable[[int, str | None], None] | None = None,
     ):
@@ -67,6 +68,8 @@ class Session:
         self.password = password
         self.cert_fingerprint = cert_fingerprint
         self.parent_window = parent_window
+        # False khi thanh kết nối do ứng dụng tự vẽ — hai thanh chồng nhau là sai.
+        self.floatbar = floatbar
         self.window_title = window_title
         self.on_exit = on_exit
 
@@ -156,6 +159,7 @@ class Session:
             parent_window=self.parent_window,
             window_title=self.window_title,
             cert_fingerprint=self.cert_fingerprint,
+            floatbar=self.floatbar,
         )
 
     # ----------------------------------------------------------------- dừng

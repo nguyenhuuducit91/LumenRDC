@@ -67,6 +67,13 @@ class DisplayTab(Gtk.Box):
         disp.pack_start(self.size_label, False, False, 0)
 
         self.multimon = c.check("Use _all my monitors for the remote session")
+        # Đánh đổi có thật, nói thẳng ra thay vì để người dùng thấy giao diện
+        # đổi mà không hiểu vì sao — xem embed.should_embed().
+        self.multimon.set_tooltip_text(
+            "The session spans every monitor. FreeRDP owns the session window "
+            "in this mode, so the connection bar has no full-screen button — "
+            "press Ctrl+Alt+Enter to leave or re-enter full screen."
+        )
         disp.pack_start(self.multimon, False, False, 0)
 
         self.smart_sizing = c.check("_Stretch the content to fit the window")

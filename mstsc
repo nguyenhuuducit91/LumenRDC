@@ -7,8 +7,38 @@
 #     ~/.local/share/mstsc/mstsc_app)
 #
 # Đặt PYTHONPATH thay vì cài vào site-packages để gỡ ra chỉ cần xoá thư mục.
+#
+# Gọi từ terminal thì tự tách ra chạy nền, giống Windows + R: trả lại dấu nhắc
+# ngay, đóng terminal cũng không kéo theo ứng dụng. Đặt MSTSC_NO_DETACH=1 để
+# giữ ở tiền cảnh (tiện khi cần xem log hay chạy trong script).
 
 set -eu
+
+# Chỉ tách khi thực sự đang ngồi ở terminal. Gọi từ menu hay Alt+F2 thì stdout
+# không phải tty, chạy tiền cảnh như cũ để GNOME còn theo dõi được lúc khởi
+# động (StartupNotify trong file .desktop).
+detach=0
+if [ -t 1 ] && [ -z "${MSTSC_NO_DETACH:-}" ] && command -v setsid >/dev/null 2>&1; then
+    detach=1
+fi
+
+# --help và --version chỉ in ra rồi thoát: tách ra thì mất luôn phần cần đọc.
+for arg in "$@"; do
+    case $arg in
+        -h|--help|-V|--version) detach=0 ;;
+    esac
+done
+
+run() {
+    if [ "$detach" = 1 ]; then
+        # setsid: phiên mới, nên SIGHUP lúc đóng terminal không với tới. stderr
+        # vẫn để nguyên ở terminal cho thấy lỗi khởi động; stdin cắt sang
+        # /dev/null kẻo tiến trình nền lỡ đọc bàn phím thì ăn SIGTTIN.
+        setsid "$@" </dev/null &
+        exit 0
+    fi
+    exec "$@"
+}
 
 # ~/.local/bin/mstsc có thể là symlink; đi theo cho tới file thật để tìm đúng
 # thư mục chứa gói.
@@ -27,7 +57,7 @@ for root in "$here" "$here/../share/mstsc" "$here/../lib/mstsc"; do
         root=$(CDPATH= cd -- "$root" && pwd)
         PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}"
         export PYTHONPATH
-        exec "${MSTSC_PYTHON:-python3}" -m mstsc_app "$@"
+        run "${MSTSC_PYTHON:-python3}" -m mstsc_app "$@"
     fi
 done
 

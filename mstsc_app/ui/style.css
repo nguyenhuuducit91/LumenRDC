@@ -176,11 +176,28 @@ window.mstsc .dim-label {
  * bar button", nên nếu viết ngắn thì nút trên thanh lại lĩnh nền xám và
  * min-width 75px của nút thường.
  * ------------------------------------------------------------------------- */
+/* Thanh sống trong một cửa sổ riêng nổi trên cửa sổ phiên (ConnectionBarWindow):
+ * cửa sổ X11 của FreeRDP luôn vẽ đè widget GTK cùng toplevel, nên thanh nằm
+ * chung sẽ bị phủ và mất luôn khả năng bấm. Nền cửa sổ đó phải trong suốt để
+ * hai góc bo tròn không lộ ra nền xám. */
+window.mstsc.mstsc-connection-window,
+window.mstsc.mstsc-connection-window decoration {
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+}
+
+/* Bản thân thanh: dải ngắn nằm giữa, bo tròn hai góc dưới — hình dáng của
+ * connection bar trong mstsc. */
 window.mstsc .mstsc-connection-bar {
     background-color: #0067c0;
-    background-image: linear-gradient(to bottom, #1a86d9, #0067c0);
-    border-bottom: 1px solid #005ba1;
+    background-image: linear-gradient(to bottom, #2a8ee0, #0067c0);
+    border: 1px solid #00437e;
+    border-top-width: 0;
+    border-radius: 0 0 7px 7px;
     color: #ffffff;
+    padding: 0 2px;
+    min-width: 360px;
 }
 
 /* Font: lấy đúng bộ chữ và cỡ chữ của phần còn lại trong ứng dụng thay vì để
@@ -196,7 +213,12 @@ window.mstsc .mstsc-connection-bar button {
 
 window.mstsc .mstsc-connection-bar label.mstsc-connection-title {
     color: #ffffff;
-    padding: 0 6px;
+    padding: 0 10px;
+}
+
+/* Nút bấm trên thanh cũng bo góc dưới cho khớp mép dải. */
+window.mstsc .mstsc-connection-bar button.mstsc-close {
+    border-bottom-right-radius: 6px;
 }
 
 window.mstsc .mstsc-connection-bar button:not(.titlebutton) {
@@ -224,6 +246,100 @@ window.mstsc .mstsc-connection-bar togglebutton:checked {
 /* Nút đóng phiên: hover đỏ như nút X của Windows. */
 window.mstsc .mstsc-connection-bar button.mstsc-close:hover {
     background-color: #c42b1c;
+}
+
+/* -------------------------------------------------------------------------
+ * Tab About. Dựng lại hộp thoại About của RichNote: dải đầu gradient xanh,
+ * chip bo tròn, mấy dòng liên hệ bấm được, khối ủng hộ nền cam nhạt.
+ *
+ * GTK3 CSS không có text-transform/letter-spacing, phần chữ đã lo bằng Pango
+ * markup bên tabs/about.py; ở đây chỉ còn màu nền, bo góc và khoảng đệm.
+ * ------------------------------------------------------------------------- */
+window.mstsc .mstsc-about-hero {
+    background-image: linear-gradient(135deg, #5b93f6 0%, #2f6fdb 55%, #2357b6 100%);
+    border-radius: 16px;
+}
+
+/* Chữ trong dải đầu luôn trắng, kể cả ở biến thể tối. */
+window.mstsc .mstsc-about-hero label {
+    color: #ffffff;
+}
+
+window.mstsc .mstsc-about-logo {
+    background-color: #ffffff;
+    border-radius: 14px;
+    padding: 8px;
+}
+
+/* Chip phiên bản: nền trắng mờ trên nền gradient. */
+window.mstsc .mstsc-about-ver {
+    background-color: alpha(#ffffff, 0.22);
+    border-radius: 999px;
+    padding: 2px 11px;
+}
+
+window.mstsc .mstsc-about-chip {
+    background-color: #e8f1fd;
+    color: #0067c0;
+    border-radius: 999px;
+    padding: 4px 12px;
+}
+
+/* Tiêu đề nhỏ trên mỗi khối. */
+window.mstsc .mstsc-about-h3 {
+    color: #5a5a5a;
+    padding: 0 2px;
+}
+
+/* Thẻ chứa các dòng liên hệ. */
+window.mstsc .mstsc-about-card {
+    background-color: #ffffff;
+    border: 1px solid #e3e3e3;
+    border-radius: 12px;
+}
+
+/* Dòng liên hệ: phẳng, chỉ sáng lên khi rê chuột. */
+window.mstsc button.mstsc-about-row:not(.titlebutton),
+window.mstsc .mstsc-about-row {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    border-radius: 10px;
+    padding: 8px 10px;
+}
+
+window.mstsc button.mstsc-about-row:not(.titlebutton):hover {
+    background-color: #e8f1fd;
+}
+
+window.mstsc .mstsc-about-link {
+    color: #0067c0;
+}
+
+window.mstsc .mstsc-about-donate {
+    background-color: #fff7ee;
+    border: 1px solid #ffe4c6;
+    border-radius: 16px;
+}
+
+window.mstsc .mstsc-about-donate-head {
+    color: #e0651b;
+}
+
+window.mstsc .mstsc-about-donate label {
+    color: #7a6a55;
+}
+
+window.mstsc .mstsc-about-qr {
+    background-color: #ffffff;
+    border: 1px solid #eeeeee;
+    border-radius: 12px;
+    padding: 7px;
+}
+
+window.mstsc .mstsc-about-qr-cap {
+    color: #b07a3a;
 }
 
 /* -------------------------------------------------------------------------
@@ -296,4 +412,59 @@ window.mstsc.dark .mstsc-title {
 
 window.mstsc.dark .dim-label {
     color: #9a9a9a;
+}
+
+/* Tab About ở chế độ tối: giữ nguyên dải gradient (nó vốn đã tối và chữ
+ * trắng), chỉ hạ độ chói của mấy khối nền sáng. */
+window.mstsc.dark .mstsc-about-chip {
+    background-color: #1e3a5f;
+    color: #4cc2ff;
+}
+
+/* Rule ".dark button" ở trên có specificity cao hơn nên dòng liên hệ bị dính
+ * nền nút; trả nó về phẳng, chỉ sáng lên khi rê chuột. */
+window.mstsc.dark button.mstsc-about-row:not(.titlebutton) {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+}
+
+window.mstsc.dark button.mstsc-about-row:not(.titlebutton):hover {
+    background-color: #2d2d2d;
+}
+
+window.mstsc.dark .mstsc-about-link {
+    color: #4cc2ff;
+}
+
+window.mstsc.dark .mstsc-about-h3 {
+    color: #9a9a9a;
+}
+
+window.mstsc.dark .mstsc-about-card {
+    background-color: #262626;
+    border-color: #3a3a3a;
+}
+
+window.mstsc.dark .mstsc-about-donate {
+    background-color: #2a2118;
+    border-color: #4a3a26;
+}
+
+window.mstsc.dark .mstsc-about-donate-head {
+    color: #ff9d4d;
+}
+
+window.mstsc.dark .mstsc-about-donate label {
+    color: #c8b8a2;
+}
+
+window.mstsc.dark .mstsc-about-qr {
+    background-color: #ffffff;   /* mã QR phải nền trắng mới quét được */
+    border-color: #3a3a3a;
+}
+
+window.mstsc.dark .mstsc-about-qr-cap {
+    color: #d9a566;
 }

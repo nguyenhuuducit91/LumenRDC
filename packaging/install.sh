@@ -5,6 +5,7 @@
 #   ./packaging/install.sh              cài vào ~/.local
 #   ./packaging/install.sh --prefix DIR cài vào chỗ khác
 #   ./packaging/install.sh --no-deps    đừng tự cài FreeRDP, chỉ cảnh báo
+#   ./packaging/install.sh --no-alias   đừng đụng vào ~/.bashrc, ~/.zshrc
 #   ./packaging/install.sh --uninstall  gỡ ra, trả lại như cũ
 #
 # Thiếu FreeRDP thì script tự gọi "apt install freerdp-x11" (cần sudo).
@@ -17,11 +18,15 @@
 #   <data>/icons/hicolor/scalable/apps/…                biểu tượng ứng dụng
 #   <data>/icons/hicolor/scalable/mimetypes/…           biểu tượng file .rdp
 #   <data>/mime/packages/com.vietis.mstsc.xml           kiểu MIME application/x-rdp
+#   ~/.bashrc, ~/.zshrc                                 alias mstsc → launcher
 
 set -eu
 
 APP_ID="com.vietis.mstsc"
 MIME_TYPE="application/x-rdp"
+ALIAS_NAME="mstsc"
+ALIAS_BEGIN="# >>> mstsc alias >>>"
+ALIAS_END="# <<< mstsc alias <<<"
 
 src=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
@@ -31,10 +36,12 @@ usage() { awk 'NR > 1 { if (!/^#/) exit; sub(/^# ?/, ""); print }' "$0"; }
 prefix=""
 action="install"
 deps=1
+alias_rc=1
 while [ $# -gt 0 ]; do
     case $1 in
         --uninstall|-u) action="uninstall" ;;
         --no-deps)      deps=0 ;;
+        --no-alias)     alias_rc=0 ;;
         --prefix=*)     prefix=${1#--prefix=} ;;
         --prefix)
             shift
@@ -78,11 +85,67 @@ refresh_databases() {
 }
 
 # --------------------------------------------------------------------------
+# Alias trong shell. Launcher nằm ở ~/.local/bin, mà thư mục đó không phải máy
+# nào cũng có sẵn trong PATH; alias cho chắc là gõ "mstsc" là chạy.
+#
+# Khối alias được kẹp giữa hai dòng đánh dấu để lúc gỡ biết chính xác phải xoá
+# từ đâu tới đâu, và cài lại nhiều lần cũng không sinh ra bản trùng.
+# --------------------------------------------------------------------------
+rc_files() {
+    for rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
+        [ -f "$rc" ] && echo "$rc"
+    done
+}
+
+# Xoá khối cũ (nếu có) khỏi $1, ghi phần còn lại ra stdout.
+strip_alias_block() {
+    awk -v b="$ALIAS_BEGIN" -v e="$ALIAS_END" '
+        $0 == b { skip = 1; next }
+        $0 == e { skip = 0; next }
+        !skip
+    ' "$1"
+}
+
+remove_alias() {
+    for rc in $(rc_files); do
+        grep -Fqx "$ALIAS_BEGIN" "$rc" || continue
+        tmp=$(mktemp)
+        strip_alias_block "$rc" > "$tmp"
+        cat "$tmp" > "$rc"
+        rm -f "$tmp"
+        echo "  ✓ Đã bỏ alias $ALIAS_NAME khỏi $rc"
+    done
+}
+
+add_alias() {
+    found=0
+    for rc in $(rc_files); do
+        found=1
+        tmp=$(mktemp)
+        if grep -Fqx "$ALIAS_BEGIN" "$rc"; then
+            strip_alias_block "$rc" > "$tmp"
+        else
+            cat "$rc" > "$tmp"
+        fi
+        {
+            echo "$ALIAS_BEGIN"
+            echo "alias $ALIAS_NAME='$launcher'"
+            echo "$ALIAS_END"
+        } >> "$tmp"
+        cat "$tmp" > "$rc"
+        rm -f "$tmp"
+        echo "  ✓ alias $ALIAS_NAME → $launcher  ($rc)"
+    done
+    [ "$found" = 1 ] || warn "Không thấy ~/.bashrc hay ~/.zshrc — chưa thêm alias được."
+}
+
+# --------------------------------------------------------------------------
 # Gỡ cài đặt
 # --------------------------------------------------------------------------
 if [ "$action" = "uninstall" ]; then
     rm -rf "$pkgdir"
     rm -f "$launcher" "$desktop" "$appicon" "$mimeicon" "$mimexml"
+    remove_alias
 
     # Bỏ dòng "mở .rdp bằng ứng dụng này" nếu chính ta đã ghi vào.
     mimeapps=${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list
@@ -95,6 +158,7 @@ if [ "$action" = "uninstall" ]; then
 
     refresh_databases
     echo "Đã gỡ mstsc. File .rdp trở lại kiểu MIME cũ của hệ thống."
+    echo "Alias $ALIAS_NAME chỉ mất hẳn ở shell mới, hoặc gõ: unalias $ALIAS_NAME"
     echo "Cấu hình vẫn còn ở ~/.config/mstsc và mật khẩu vẫn nằm trong keyring;"
     echo "muốn sạch hẳn thì xoá thủ công."
     exit 0
@@ -201,10 +265,17 @@ if command -v desktop-file-validate >/dev/null 2>&1; then
     desktop-file-validate "$desktop" || warn "desktop-file-validate có phàn nàn ở trên."
 fi
 
+if [ "$alias_rc" = 1 ]; then
+    add_alias
+fi
+
 # --------------------------------------------------------------------------
 echo
 echo "Đã cài mstsc:"
 echo "  lệnh          $launcher"
+if [ "$alias_rc" = 1 ]; then
+    echo "  alias         $ALIAS_NAME  (~/.bashrc, ~/.zshrc)"
+fi
 echo "  mã nguồn      $pkgdir/mstsc_app"
 echo "  menu          $desktop"
 echo "  kiểu MIME     $MIME_TYPE  (*.rdp)"
@@ -212,8 +283,14 @@ echo
 
 case ":$PATH:" in
     *":$bindir:"*) ;;
-    *) warn "$bindir không có trong PATH — gõ 'mstsc' sẽ không chạy."
-       warn "Thêm vào ~/.profile:  export PATH=\"\$HOME/.local/bin:\$PATH\"" ;;
+    *) if [ "$alias_rc" = 1 ]; then
+           echo "$bindir không có trong PATH; alias $ALIAS_NAME đang gánh phần đó."
+           echo "Muốn dùng cả trong script thì thêm vào ~/.profile:"
+           echo "  export PATH=\"\$HOME/.local/bin:\$PATH\""
+       else
+           warn "$bindir không có trong PATH — gõ '$ALIAS_NAME' sẽ không chạy."
+           warn "Thêm vào ~/.profile:  export PATH=\"\$HOME/.local/bin:\$PATH\""
+       fi ;;
 esac
 
 if [ "$warnings" -gt 0 ]; then
@@ -222,6 +299,9 @@ if [ "$warnings" -gt 0 ]; then
 fi
 
 echo "Chạy thử:  $launcher"
+if [ "$alias_rc" = 1 ]; then
+    echo "Mở terminal mới (hoặc: . ~/.bashrc) rồi gõ '$ALIAS_NAME' là chạy."
+fi
 echo "Nhấn đúp một file .rdp trong trình quản lý file cũng mở bằng ứng dụng này."
 echo "Trước đây *.rdp thuộc kiểu application/x-remmina; nay là $MIME_TYPE."
 echo "Muốn trả lại: $0 --uninstall"

@@ -20,13 +20,18 @@ from mstsc_app import settings as S
 from mstsc_app.settings import Settings
 
 
-def build(**changes) -> list[str]:
-    """argv sinh ra từ cấu hình mặc định sau khi đổi vài thuộc tính."""
+def _settings(**changes) -> Settings:
+    """Cấu hình mặc định sau khi đổi vài thuộc tính."""
     st = Settings.new_default()
     st.full_address = "pc.fabrikam.com"
     for name, value in changes.items():
         setattr(st, name, value)
-    return freerdp.build_args(st)
+    return st
+
+
+def build(**changes) -> list[str]:
+    """argv sinh ra từ cấu hình mặc định sau khi đổi vài thuộc tính."""
+    return freerdp.build_args(_settings(**changes))
 
 
 @contextlib.contextmanager
@@ -109,17 +114,53 @@ class MappingTest(unittest.TestCase):
         self.assertIn("/scale-desktop:500", build(desktopscalefactor=900))
 
     def test_connection_bar(self):
+        # show:always chứ không phải show:fullscreen — xem build_args: với
+        # show:fullscreen, bấm nút restore là mất luôn đường quay lại.
         self.assertIn(
-            "/floatbar:sticky:on,default:visible,show:fullscreen",
+            "/floatbar:sticky:on,default:visible,show:always",
             build(display_connection_bar=True, pin_connection_bar=True),
         )
         self.assertIn(
-            "/floatbar:sticky:off,default:visible,show:fullscreen",
+            "/floatbar:sticky:off,default:visible,show:always",
             build(display_connection_bar=True, pin_connection_bar=False),
         )
         self.assertFalse(
             [a for a in build(display_connection_bar=False) if a.startswith("/floatbar")]
         )
+
+    def test_mouse_grab_is_released_when_the_app_draws_its_own_bar(self):
+        """FreeRDP grab chuột mặc định -> cú bấm không tới được thanh của ta."""
+        own = freerdp.build_args(_settings(), floatbar=False)
+        self.assertIn("-grab-mouse", own)
+
+        # Dùng floatbar của FreeRDP thì nó tự xử lý sự kiện, giữ grab như cũ.
+        theirs = freerdp.build_args(_settings())
+        self.assertNotIn("-grab-mouse", theirs)
+
+    def test_floatbar_is_dropped_when_the_app_draws_its_own_bar(self):
+        """Chế độ multimon: thanh là của ta, không được có hai thanh."""
+        args = freerdp.build_args(
+            _settings(display_connection_bar=True, use_multimon=True), floatbar=False
+        )
+        self.assertIn("/multimon", args)
+        self.assertFalse([a for a in args if a.startswith("/floatbar")])
+
+    def test_embedded_session_has_no_freerdp_floatbar(self):
+        """Nhúng thì thanh kết nối là của ta; hai thanh chồng nhau là sai."""
+        args = freerdp.build_args(
+            _settings(display_connection_bar=True), parent_window=1234
+        )
+        self.assertIn("/parent-window:1234", args)
+        self.assertFalse([a for a in args if a.startswith("/floatbar")])
+
+    def test_embedded_session_follows_the_window_size(self):
+        args = freerdp.build_args(_settings(), parent_window=1234)
+        self.assertIn("+dynamic-resolution", args)
+
+    def test_embedding_does_not_override_an_explicit_choice(self):
+        args = freerdp.build_args(_settings(smart_sizing=True), parent_window=1234)
+        self.assertIn("+smart-sizing", args)
+        self.assertNotIn("+dynamic-resolution", args)
 
     def test_window_title(self):
         self.assertIn("/t:pc.fabrikam.com - Remote Desktop Connection", build())

@@ -25,6 +25,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"mstsc {__version__}")
         return 0
 
+    # PHẢI đứng trước mọi import gi: "from gi.repository import Gtk" mở display
+    # ngay lúc import, đặt GDK_BACKEND sau đó là quá muộn. Module backend cố
+    # tình không đụng tới gi để gọi được ở đây.
+    from . import backend
+
+    backend.force_x11_if_requested()
+
     try:
         import gi
 
@@ -37,11 +44,6 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 1
-
-    # Chế độ nhúng (MSTSC_EMBED) cần X11: ép backend trước khi GTK mở display.
-    from .ui import embed
-
-    embed.force_x11_if_requested()
 
     from .ui.app import Application
 

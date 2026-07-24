@@ -1,13 +1,15 @@
 """Cửa sổ chính — hộp thoại Remote Desktop Connection.
 
 Ban đầu chỉ hiện ô "Máy tính" và "Tên đăng nhập"; bấm "Hiện tuỳ chọn" mới
-mở ra năm tab, đúng như mstsc. Hai chế độ dùng widget riêng nên khi chuyển
-qua lại ta ghi model rồi nạp lại — model là nơi duy nhất giữ sự thật.
+mở ra năm tab của mstsc, cộng thêm tab About của riêng bản này. Hai chế độ
+dùng widget riêng nên khi chuyển qua lại ta ghi model rồi nạp lại — model là
+nơi duy nhất giữ sự thật.
 """
 
 from __future__ import annotations
 
 import os
+import sys
 import threading
 
 from gi.repository import Gdk, GLib, Gtk
@@ -19,7 +21,9 @@ from ..settings import Settings, default_rdp_dir
 from . import common as c
 from . import dialogs
 from . import embed
+from . import remote_window
 from .tabs import (
+    AboutTab,
     AdvancedTab,
     DisplayTab,
     ExperienceTab,
@@ -43,6 +47,8 @@ class MainWindow(Gtk.ApplicationWindow):
         self.settings = settings or Settings.new_default()
         self.session: Session | None = None
         self._session_window = None      # cửa sổ phiên nhúng (chế độ MSTSC_EMBED)
+        self._bar_window = None          # thanh kết nối nổi khi FreeRDP tự mở cửa sổ
+        self._remote = None              # cửa sổ FreeRDP nhìn qua X11
         # Chế độ /public: không đụng tới keyring lẫn lịch sử máy đã kết nối.
         self.public = public
         self._connecting = False
@@ -79,6 +85,7 @@ class MainWindow(Gtk.ApplicationWindow):
             (LocalResourcesTab(self), "_Local Resources"),
             (ExperienceTab(self), "E_xperience"),
             (AdvancedTab(self), "_Advanced"),
+            (AboutTab(self), "A_bout"),
         ]
         for tab, title in self.tabs:
             label = Gtk.Label()
@@ -493,14 +500,45 @@ class MainWindow(Gtk.ApplicationWindow):
         # Chế độ nhúng: mở cửa sổ phiên riêng của app, lấy XID rồi truyền cho
         # FreeRDP qua /parent-window. Không lấy được XID thì lùi về cửa sổ rời.
         parent_xid: int | None = None
-        if embed.can_embed():
+        if embed.should_embed(st):
             parent_xid = self._open_embedded_window(st)
+        elif embed.wants_embed():
+            # Không nhúng được thì nói rõ lý do, đừng để người dùng ngồi đoán.
+            if st.use_multimon:
+                reason = (
+                    'đang bật "Use all my monitors" — phiên nhúng chỉ dùng được '
+                    "một màn hình"
+                )
+            else:
+                reason = (
+                    f"backend {'X11' if embed.backend_is_x11() else 'không phải X11'}, "
+                    f"Gtk.Socket {'có' if embed.socket_available() else 'thiếu'}"
+                )
+            print(f"mstsc: không nhúng phiên ({reason}).", file=sys.stderr)
+
+        # Thanh kết nối là của ứng dụng trong hai trường hợp: phiên nhúng, và
+        # phiên do FreeRDP tự mở nhưng ta điều khiển được cửa sổ của nó qua
+        # X11. Cả hai đều cần tắt grab chuột của FreeRDP, nếu không thanh hiện
+        # ra mà bấm không ăn — xem build_args.
+        detached_bar = (
+            parent_xid is None
+            and st.display_connection_bar
+            and remote_window.available()
+        )
+        own_bar = parent_xid is not None or detached_bar
+        if parent_xid is None and st.display_connection_bar and not detached_bar:
+            print(
+                "mstsc: thiếu xprop (gói x11-utils) nên dùng floatbar của "
+                "FreeRDP thay cho thanh kết nối của ứng dụng.",
+                file=sys.stderr,
+            )
 
         self.session = Session(
             st,
             password=st.password,
             cert_fingerprint=fingerprint,
             parent_window=parent_xid,
+            floatbar=not own_bar,
             on_exit=self._on_session_exit,
         )
         try:
@@ -511,6 +549,9 @@ class MainWindow(Gtk.ApplicationWindow):
             dialogs.show_error(self, "The remote session could not be started", str(exc))
             self._reset_connect()
             return
+
+        if detached_bar:
+            self._attach_detached_bar(st)
 
         # Cửa sổ ẩn đi trong lúc phiên chạy; giữ ứng dụng sống bằng hold() để
         # GTK không coi là hết việc.
@@ -526,6 +567,10 @@ class MainWindow(Gtk.ApplicationWindow):
             app,
             freerdp.default_window_title(st),
             on_disconnect=self._on_embed_disconnect,
+            # Tab Display quyết định: mở thẳng toàn màn hình, và thanh kết nối
+            # có ghim sẵn hay tự ẩn.
+            fullscreen=st.fullscreen,
+            pinned=st.pin_connection_bar or not st.display_connection_bar,
         )
         window.show_all()
         window.realize()
@@ -537,10 +582,95 @@ class MainWindow(Gtk.ApplicationWindow):
         self._session_window = window
         return xid
 
+    # -- thanh kết nối khi FreeRDP tự mở cửa sổ (multimon) -------------------
+
+    def _attach_detached_bar(self, st: Settings) -> None:
+        """Dựng thanh kết nối nổi trên cửa sổ do FreeRDP mở.
+
+        Cửa sổ đó chỉ xuất hiện sau khi bắt tay xong nên phải dò lại nhiều lần;
+        dò được rồi thì thanh bám theo và nút bấm điều khiển nó qua X11.
+        """
+        bar = embed.ConnectionBar(
+            freerdp.default_window_title(st),
+            pinned=st.pin_connection_bar,
+            on_disconnect=self._on_embed_disconnect_detached,
+            on_minimize=self._on_detached_minimize,
+            # Không có nút toàn màn hình: cửa sổ là của FreeRDP, đổi
+            # _NET_WM_STATE từ bên ngoài thì nó không nghe (nó tự giữ trạng
+            # thái bên trong), còn gửi Ctrl+Alt+Enter bằng XTEST thì dưới
+            # XWayland phím đi theo focus của compositor chứ không tới đúng
+            # cửa sổ — đã đo cả hai. Phím tắt Ctrl+Alt+Enter của chính FreeRDP
+            # vẫn dùng được, đó mới là đường chắc chắn.
+            allow_fullscreen=False,
+        )
+        window = embed.ConnectionBarWindow(None, bar, anchor=self._detached_anchor)
+        self._bar_window = window
+        self._remote = None
+        self._remote_tries = 0
+        # 500ms trong lúc còn dò cho nhanh thấy cửa sổ; thấy rồi thì giãn ra
+        # 1 giây vì mỗi vòng là hai tiến trình xprop.
+        GLib.timeout_add(500, self._poll_remote_window)
+
+    def _poll_remote_window(self) -> bool:
+        """Dò cửa sổ FreeRDP, rồi giữ thanh khớp với trạng thái của nó."""
+        if self.session is None or self._bar_window is None:
+            return False
+
+        if self._remote is None:
+            pid = self.session.process.pid if self.session.process else None
+            if pid is not None:
+                self._remote = remote_window.RemoteWindow.find_for_pid(pid)
+            self._remote_tries += 1
+            if self._remote is None:
+                # ~15 giây: đủ cho cả bắt tay chậm, quá thì thôi không dò nữa.
+                return self._remote_tries < 30
+            self._bar_window.show_bar()
+            GLib.timeout_add_seconds(1, self._poll_remote_window)
+            return False
+
+        alive, minimised, fullscreen = self._remote.snapshot()
+        if not alive:
+            self._bar_window.hide()
+            return False
+        if minimised:
+            self._bar_window.hide()
+        else:
+            self._bar_window.show_bar()
+            self._bar_window.bar.set_fullscreen_state(fullscreen)
+        return True
+
+    def _detached_anchor(self):
+        """(x, y, rộng) để đặt thanh: mép trên màn hình chính, như mstsc.
+
+        Bám theo cửa sổ FreeRDP thì với nhiều màn hình thanh rơi đúng vào chỗ
+        nối giữa hai màn hình, nên chọn màn hình chính cho dễ nhìn.
+        """
+        display = Gdk.Display.get_default()
+        monitor = None
+        if display is not None:
+            monitor = display.get_primary_monitor() or display.get_monitor(0)
+        if monitor is None:
+            return 0, 0, 1920
+        rect = monitor.get_geometry()
+        return rect.x, rect.y, rect.width
+
+    def _on_detached_minimize(self) -> None:
+        if self._remote is not None:
+            self._remote.iconify()
+            self._bar_window.hide()
+
+    def _on_embed_disconnect_detached(self) -> None:
+        if self.session is not None:
+            self.session.stop()
+
     def _close_embedded_window(self) -> None:
         if self._session_window is not None:
             self._session_window.destroy()
             self._session_window = None
+        if self._bar_window is not None:
+            self._bar_window.destroy()
+            self._bar_window = None
+            self._remote = None
 
     def _on_embed_disconnect(self, _window) -> None:
         # Người dùng bấm ngắt trên thanh kết nối của cửa sổ nhúng.

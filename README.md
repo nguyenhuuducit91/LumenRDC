@@ -35,7 +35,7 @@ XWayland. Muốn chỉ định binary khác thì đặt biến môi trường `M
 | `MSTSC_FREERDP` | Đường dẫn binary FreeRDP muốn dùng, bỏ qua bước tự dò |
 | `MSTSC_NATIVE_THEME=1` | Giữ giao diện GTK gốc, không nạp `style.css` ép metric Windows |
 | `MSTSC_DARK=1` | Dùng biến thể tối. Mặc định là **giao diện sáng giống Windows** — kể cả khi theme GTK của hệ thống đang tối, ứng dụng tự ép bản sáng cho riêng tiến trình của mình |
-| `MSTSC_EMBED=1` | Bật chế độ nhúng phiên (thử nghiệm): phiên hiển thị trong cửa sổ của app kèm thanh kết nối tự vẽ. Cần X11/XWayland; tự lùi về cửa sổ rời nếu không lấy được XID |
+| `MSTSC_EMBED=0` | Tắt chế độ nhúng. Mặc định **bật**: phiên nằm trong cửa sổ của app kèm thanh kết nối do app tự vẽ (font và màu khớp phần còn lại). Tắt đi thì FreeRDP mở cửa sổ riêng và dùng floatbar của nó. Cần X11/XWayland; tự lùi về cửa sổ rời nếu không lấy được XID |
 
 ## Chạy
 
@@ -49,11 +49,23 @@ XWayland. Muốn chỉ định binary khác thì đặt biến môi trường `M
 `python3 -m mstsc_app …` cũng cho kết quả y hệt; script `mstsc` chỉ lo tìm gói
 rồi đặt `PYTHONPATH`.
 
+Gọi từ terminal thì lệnh tự tách ra chạy nền — trả dấu nhắc lại ngay và đóng
+terminal cũng không kéo theo ứng dụng, giống Windows + R. Gọi từ menu hay
+Alt+F2 (stdout không phải tty) thì vẫn chạy tiền cảnh như cũ để GNOME theo dõi
+được lúc khởi động. `--help`, `--version` không bao giờ tách, kẻo mất phần cần
+đọc. Muốn giữ ở tiền cảnh — xem log, hay chạy trong script cần đợi kết quả —
+thì đặt `MSTSC_NO_DETACH=1`.
+
 ## Cài đặt
+
+Hai cách: script cho một người dùng, hoặc gói `.deb` cho cả máy.
+
+### Cách 1 — script vào `~/.local` (không cần sudo)
 
 ```sh
 ./packaging/install.sh              # cài vào ~/.local
 ./packaging/install.sh --no-deps    # không tự cài FreeRDP, chỉ cảnh báo
+./packaging/install.sh --no-alias   # không đụng vào ~/.bashrc, ~/.zshrc
 ./packaging/install.sh --uninstall  # gỡ ra
 ```
 
@@ -73,6 +85,38 @@ dụng này**.
 | `~/.local/share/applications/com.vietis.mstsc.desktop` | mục trong menu |
 | `~/.local/share/icons/hicolor/scalable/…` | biểu tượng ứng dụng và biểu tượng file `.rdp` |
 | `~/.local/share/mime/packages/com.vietis.mstsc.xml` | kiểu MIME `application/x-rdp` |
+
+Script còn thêm `alias mstsc` vào `~/.bashrc` và `~/.zshrc` (kẹp giữa hai dòng
+đánh dấu `# >>> mstsc alias >>>`), để `~/.local/bin` không nằm trong `PATH` thì
+gõ `mstsc` vẫn chạy. `--uninstall` cắt lại đúng khối đó.
+
+### Cách 2 — gói `.deb` cho cả máy
+
+```sh
+./packaging/build-deb.sh            # ra dist/mstsc_<ver>-1_all.deb
+./packaging/build-deb.sh --install  # dựng xong cài luôn
+sudo apt install ./dist/mstsc_0.1.0-1_all.deb
+sudo apt remove mstsc               # gỡ
+```
+
+Gói làm đúng những việc `install.sh` làm, chỉ khác chỗ đặt file (`/usr` thay vì
+`~/.local`) và cách lo phụ thuộc — FreeRDP, GTK, Python khai trong `Depends` để
+apt tự kéo về, menu/MIME/biểu tượng do dpkg trigger cập nhật. Không cần alias vì
+`/usr/bin` vốn đã nằm trong `PATH`. Dựng gói chỉ cần `dpkg-deb` (gói `dpkg`),
+không cần debhelper.
+
+| Đường dẫn | Nội dung |
+|---|---|
+| `/usr/bin/mstsc` | launcher |
+| `/usr/share/mstsc/mstsc_app/` | mã nguồn |
+| `/usr/share/applications/com.vietis.mstsc.desktop` | mục trong menu |
+| `/usr/share/icons/hicolor/scalable/…` | biểu tượng ứng dụng và biểu tượng file `.rdp` |
+| `/usr/share/mime/packages/com.vietis.mstsc.xml` | kiểu MIME `application/x-rdp` |
+
+Một khác biệt: `install.sh` gọi `xdg-mime default` để nhấn đúp `.rdp` là mở
+bằng ứng dụng này, còn gói `.deb` cài chung cho mọi người dùng nên không đặt hộ
+lựa chọn riêng của từng người — lần đầu có thể phải *Open With* một lần, hoặc
+tự chạy `xdg-mime default com.vietis.mstsc.desktop application/x-rdp`.
 
 Ubuntu chưa có sẵn `application/x-rdp`: gói của Remmina nhận `*.rdp` là
 `application/x-remmina`. Bản khai báo của ta dùng weight 80 (Remmina là 50) nên
@@ -163,11 +207,13 @@ mstsc_app/
     app.py         Gtk.Application, dựng Settings ban đầu, nạp style.css
     main_window.py cửa sổ chính và luồng kết nối
     dialogs.py     âm thanh, thiết bị, gateway, đăng nhập, chứng chỉ
-    embed.py       chế độ nhúng phiên (MSTSC_EMBED): Gtk.Socket + thanh kết nối
+    embed.py       nhúng phiên: Gtk.Socket + thanh kết nối kiểu mstsc
     common.py      tiện ích layout kiểu hộp thoại Windows
     style.css      ép metric/màu giống Windows 11 (tắt bằng MSTSC_NATIVE_THEME)
-    tabs/          năm tab
-packaging/      .desktop, kiểu MIME, biểu tượng, install.sh
+    tabs/          năm tab của mstsc, cộng tab About
+    assets/        mã QR ủng hộ hiện trong tab About
+packaging/      .desktop, kiểu MIME, biểu tượng, install.sh, build-deb.sh
+  deb/          control, script maintainer của gói .deb
 tests/          test tự động
 ```
 
@@ -175,6 +221,12 @@ tests/          test tự động
 `store(settings)`; cửa sổ chính gọi `store` trước khi Kết nối hoặc Lưu, nên
 model luôn khớp những gì người dùng thấy. `settings.py` giữ nguyên chuỗi tiếng
 Anh gốc của mstsc để mô tả format `.rdp`; bản dịch hiển thị nằm ở lớp UI.
+
+Tab **About** không thuộc mstsc gốc: nó dựng lại hộp thoại About của RichNote
+(cùng tác giả) nhưng là một tab chứ không phải popup — dải đầu gradient, chip
+tính năng, khối liên hệ bấm được, khối ủng hộ hai mã QR. Tab này chỉ để đọc nên
+`load`/`store` là hàm rỗng, giữ cho vòng lặp duyệt tab của cửa sổ chính không
+phải biết ngoại lệ nào.
 
 ## Test
 

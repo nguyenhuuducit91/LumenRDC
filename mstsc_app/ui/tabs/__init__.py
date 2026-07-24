@@ -1,5 +1,6 @@
-"""Năm tab của hộp thoại mstsc."""
+"""Sáu tab của hộp thoại mstsc."""
 
+from .about import AboutTab
 from .advanced import AdvancedTab
 from .display import DisplayTab
 from .experience import ExperienceTab
@@ -12,4 +13,5 @@ __all__ = [
     "LocalResourcesTab",
     "ExperienceTab",
     "AdvancedTab",
+    "AboutTab",
 ]

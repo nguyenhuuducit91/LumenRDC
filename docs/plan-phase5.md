@@ -25,17 +25,20 @@ giao diện, file `.rdp`, credential, trải nghiệm phiên.
 
 ## Mốc 1 — Phiên nhúng thành mặc định (giá trị cao nhất)
 
-Hiện `MSTSC_EMBED=1` mới bật, và chỉ chạy dưới X11. Đây là thứ tạo cảm giác
-"đúng mstsc" rõ nhất: phiên nằm trong cửa sổ của app, thanh kết nối của ta.
+Đây là thứ tạo cảm giác "đúng mstsc" rõ nhất: phiên nằm trong cửa sổ của app,
+thanh kết nối của ta. **Đã bật mặc định** (tắt bằng `MSTSC_EMBED=0`) vì floatbar
+do FreeRDP vẽ không style được từ phía ta — sai font, sai màu, và với
+`show:fullscreen` thì bấm restore là mất luôn đường quay lại toàn màn hình.
 
-- **1.1** Thanh kết nối tự ẩn khi bỏ ghim: rê chuột lên mép trên mới trượt
-  xuống, đúng hành vi `pinconnectionbar:i:0`. Cần một `Gtk.Revealer` + vùng
-  bắt chuột cao 2px ở đỉnh.
-- **1.2** Toàn màn hình thật: `Ctrl+Alt+Break` bật/tắt như mstsc, và nút giữa
-  trên thanh đổi icon theo trạng thái.
-- **1.3** Đo hiệu năng và HiDPI dưới XWayland trên chính máy này, so với chế độ
-  cửa sổ rời. Nếu chênh không đáng kể → bật nhúng làm mặc định, giữ
-  `MSTSC_EMBED=0` để lùi lại.
+- **1.1** ✅ Thanh là **một cửa sổ riêng nổi bên trên** (`ConnectionBarWindow`),
+  không nằm chung toplevel với `Gtk.Socket`. Bắt buộc phải vậy: cửa sổ X11 của
+  FreeRDP luôn vẽ đè widget GTK cùng cửa sổ, nên thanh nằm chung sẽ bị phủ và
+  nút chỉ bấm được lần đầu. Bỏ ghim thì thanh trượt lên còn một vạch, rê chuột
+  vào là trượt xuống.
+- **1.2** ✅ Toàn màn hình: nút giữa + F11 + Ctrl+Alt+Break, trạng thái đọc từ
+  `window-state-event` nên không lệch khi WM tự đổi.
+- **1.3** ⏳ Còn phải đo hiệu năng và HiDPI dưới XWayland so với cửa sổ rời —
+  nhúng đã là mặc định nên đây là việc kiểm chứng ngược lại.
 - **1.4** Nhiều phiên trong tab: `Gtk.Notebook` các `SessionView`, mỗi tab một
   `Session`. Đây là chỗ ta **hơn** mstsc, nhưng chỉ làm sau khi 1.1–1.3 ổn.
 

@@ -187,6 +187,7 @@ def build_args(
     *,
     password: str | None = None,
     parent_window: int | None = None,
+    floatbar: bool = True,
     window_title: str | None = None,
     cert_fingerprint: str | None = None,
 ) -> list[str]:
@@ -239,12 +240,32 @@ def build_args(
         a.append(f"/scale:{_scale_for(scale)}")
         a.append(f"/scale-desktop:{max(100, min(500, scale))}")
 
-    if st.display_connection_bar:
-        sticky = "on" if st.pin_connection_bar else "off"
-        a.append(f"/floatbar:sticky:{sticky},default:visible,show:fullscreen")
+    if not floatbar:
+        # Thanh kết nối do ứng dụng tự vẽ, nằm ở một cửa sổ X11 riêng. FreeRDP
+        # mặc định *grab* con chuột, mà đã có grab thì mọi cú bấm đi thẳng vào
+        # nó bất kể con trỏ đang nằm trên cửa sổ nào — thanh hiện ra nhưng bấm
+        # không ăn. Tắt grab đi thì chuột mới tới được nút.
+        #
+        # Đánh đổi: ở chế độ toàn màn hình con trỏ không còn bị giữ trong phiên
+        # nữa. Với floatbar của chính FreeRDP thì không cần vì nó tự xử lý sự
+        # kiện bên trong tiến trình của mình.
+        a.append("-grab-mouse")
 
     if parent_window is not None:
+        # Chế độ nhúng: thanh kết nối do ta tự vẽ (ui/embed.py). Không bật
+        # floatbar của FreeRDP nữa, nếu không sẽ có hai thanh chồng nhau.
         a.append(f"/parent-window:{parent_window}")
+        # Phiên nằm trong cửa sổ của app, mà cửa sổ thì đổi kích thước được:
+        # không có một trong hai cờ này thì phóng to cửa sổ chỉ ra thêm viền
+        # đen. Tôn trọng lựa chọn của người dùng nếu họ đã tick một cờ.
+        if not st.dynamic_resolution and not st.smart_sizing:
+            a.append("+dynamic-resolution")
+    elif st.display_connection_bar and floatbar:
+        sticky = "on" if st.pin_connection_bar else "off"
+        # show:always chứ không phải show:fullscreen. Với show:fullscreen, bấm
+        # nút restore ở giữa là thanh biến mất cùng chế độ toàn màn hình, và
+        # không còn nút nào để quay lại — chỉ còn Ctrl+Alt+Enter.
+        a.append(f"/floatbar:sticky:{sticky},default:visible,show:always")
 
     a.append(f"/t:{window_title or default_window_title(st)}")
     a.append("/wm-class:mstsc")

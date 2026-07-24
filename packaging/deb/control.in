@@ -1,0 +1,18 @@
+Package: mstsc
+Version: @VERSION@
+Section: net
+Priority: optional
+Architecture: all
+Maintainer: @MAINTAINER@
+Installed-Size: @SIZE@
+Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-3.0, freerdp3-x11 | freerdp2-x11 | freerdp-x11
+Recommends: libsecret-tools, gir1.2-secret-1, python3-cryptography
+Suggests: openssl
+Homepage: https://github.com/vietis/mstsc
+Description: Remote Desktop Connection cho Linux
+ Bản dựng lại giao diện mstsc.exe của Windows 11: hộp thoại nhỏ với ô
+ Computer/User và nút "Show Options" mở ra năm tab General / Display /
+ Local Resources / Experience / Advanced.
+ .
+ Việc kết nối do FreeRDP đảm nhiệm. File .rdp đọc/ghi đúng định dạng của
+ Microsoft, mật khẩu cất trong keyring của desktop qua libsecret.

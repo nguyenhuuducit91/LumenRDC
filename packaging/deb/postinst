@@ -1,0 +1,14 @@
+#!/bin/sh
+# Biên dịch sẵn .pyc cho gói. Không có py3compile cũng chẳng sao: Python sẽ
+# tự biên dịch lúc chạy, chỉ là lần khởi động đầu chậm hơn một chút.
+#
+# Không gọi tay update-mime-database / update-desktop-database / icon-cache ở
+# đây: dpkg đã có trigger cho ba thư mục đó, gọi thêm chỉ tốn thời gian.
+
+set -e
+
+if [ "$1" = "configure" ] && command -v py3compile >/dev/null 2>&1; then
+    py3compile /usr/share/mstsc/mstsc_app || true
+fi
+
+exit 0
