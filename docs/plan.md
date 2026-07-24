@@ -199,8 +199,14 @@ Phase 1 → Phase 2 → chạy thử thật (verification 1–5) → Phase 3 →
 | 3 — Tích hợp hệ thống | ✅ launcher `mstsc`, `.desktop`, biểu tượng, MIME `application/x-rdp`, `install.sh` cài vào `~/.local` không cần sudo |
 | 4 — Nhúng phiên | 🧪 khung nhúng opt-in (`MSTSC_EMBED=1`): `ui/embed.py` — ép `GDK_BACKEND=x11`, `Gtk.Socket` lấy XID → `/parent-window`, cửa sổ phiên có thanh kết nối tự vẽ (tên máy + thu nhỏ + ngắt), tự fallback về cửa sổ rời khi không phải X11/không lấy được XID. Đã verify plumbing (XID + ngắt) dưới XWayland; phiên trực tiếp cần FreeRDP + máy chủ thật (mục B). Chưa có: nhiều phiên trong tab, tinh chỉnh HiDPI/hiệu năng |
 
-Khác với bản kế hoạch: chuỗi hiển thị trong GUI là **tiếng Việt**, chỉ phần mô tả
-format `.rdp` giữ nguyên tiếng Anh của Microsoft. Không có `strings.py`.
+Chuỗi hiển thị trong GUI là **tiếng Anh**, dùng nguyên văn của mstsc ở những
+chỗ có bản gốc. Không có `strings.py` — chuỗi nằm ngay tại chỗ dựng widget.
+
+Ngoài kế hoạch gốc: `profiles.py` lưu hồ sơ theo từng máy (mỗi máy một `.rdp`
+trong `~/.config/mstsc/profiles`), chọn máy trong ô Computer là tự điền lại tên
+đăng nhập, mật khẩu (keyring) và toàn bộ thiết lập của lần trước.
+
+Việc còn lại được tách sang [plan-phase5.md](plan-phase5.md).
 
 ### Verification — đã chạy được gì
 

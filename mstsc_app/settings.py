@@ -111,7 +111,9 @@ EXPERIENCE_PRESETS = {
 # Giá trị mặc định của một kết nối mới, đúng như Default.rdp mstsc sinh ra.
 DEFAULTS: list[tuple[str, str, str]] = [
     ("screen mode id", "i", "2"),
-    ("use multimon", "i", "0"),
+    # mstsc để "use multimon" = 0; ta bật sẵn vì gần như ai cũng muốn dùng hết
+    # màn hình đang có. File .rdp đã lưu vẫn thắng giá trị mặc định này.
+    ("use multimon", "i", "1"),
     ("desktopwidth", "i", "1920"),
     ("desktopheight", "i", "1080"),
     ("session bpp", "i", "32"),

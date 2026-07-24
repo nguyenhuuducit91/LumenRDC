@@ -32,8 +32,8 @@ def main(argv: list[str] | None = None) -> int:
         from gi.repository import Gtk  # noqa: F401
     except (ImportError, ValueError):
         print(
-            "mstsc: thiếu GTK 3 cho Python.\n"
-            "Cài bằng lệnh:\n    sudo apt install python3-gi gir1.2-gtk-3.0",
+            "mstsc: GTK 3 for Python is missing.\n"
+            "Install it with:\n    sudo apt install python3-gi gir1.2-gtk-3.0",
             file=sys.stderr,
         )
         return 1

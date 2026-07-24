@@ -24,7 +24,7 @@ class _SettingsDialog(Gtk.Dialog):
     def __init__(self, parent, title: str, settings: Settings):
         super().__init__(title=title, transient_for=parent, modal=True)
         self.settings = settings
-        self.add_button("_Huỷ", Gtk.ResponseType.CANCEL)
+        self.add_button("_Cancel", Gtk.ResponseType.CANCEL)
         self.add_button("_OK", Gtk.ResponseType.OK)
         self.set_default_response(Gtk.ResponseType.OK)
         self.body = c.vbox(margin=c.MARGIN)
@@ -51,23 +51,23 @@ class AudioDialog(_SettingsDialog):
     """Tương ứng nút Settings... trong nhóm "Remote audio"."""
 
     PLAYBACK = [
-        (S.AUDIO_PLAY_LOCAL, "Phát trên máy này"),
-        (S.AUDIO_PLAY_REMOTE, "Phát trên máy từ xa"),
-        (S.AUDIO_PLAY_NONE, "Không phát"),
+        (S.AUDIO_PLAY_LOCAL, "Play on this computer"),
+        (S.AUDIO_PLAY_REMOTE, "Play on remote computer"),
+        (S.AUDIO_PLAY_NONE, "Do not play"),
     ]
     RECORDING = [
-        (S.AUDIO_RECORD_NONE, "Không ghi âm"),
-        (S.AUDIO_RECORD_LOCAL, "Ghi âm từ máy này"),
+        (S.AUDIO_RECORD_NONE, "Do not record"),
+        (S.AUDIO_RECORD_LOCAL, "Record from this computer"),
     ]
 
     def __init__(self, parent, settings: Settings):
-        super().__init__(parent, "Âm thanh từ xa", settings)
+        super().__init__(parent, "Remote audio", settings)
 
         self._play = _RadioGroup(self.PLAYBACK, settings.audiomode)
-        self.body.pack_start(c.group("Phát âm thanh từ xa", self._play), False, False, 0)
+        self.body.pack_start(c.group("Remote audio playback", self._play), False, False, 0)
 
         self._record = _RadioGroup(self.RECORDING, settings.audiocapturemode)
-        self.body.pack_start(c.group("Ghi âm từ xa", self._record), False, False, 0)
+        self.body.pack_start(c.group("Remote audio recording", self._record), False, False, 0)
 
     def apply(self) -> None:
         self.settings.audiomode = self._play.value
@@ -139,12 +139,12 @@ class DevicesDialog(_SettingsDialog):
     DYNAMIC = "DynamicDrives"
 
     def __init__(self, parent, settings: Settings):
-        super().__init__(parent, "Thiết bị và tài nguyên cục bộ", settings)
+        super().__init__(parent, "Local devices and resources", settings)
         self.set_default_size(420, 460)
 
-        self.smartcards = c.check("Thẻ thông _minh")
-        self.ports = c.check("Cổng _COM")
-        self.cameras = c.check("Cam_era")
+        self.smartcards = c.check("S_mart cards")
+        self.ports = c.check("_Ports")
+        self.cameras = c.check("Cam_eras")
         self.body.pack_start(self.smartcards, False, False, 0)
         self.body.pack_start(self.ports, False, False, 0)
         self.body.pack_start(self.cameras, False, False, 0)
@@ -159,13 +159,13 @@ class DevicesDialog(_SettingsDialog):
         if not freerdp.supports("camera"):
             self.cameras.set_sensitive(False)
             self.cameras.set_tooltip_text(
-                "Bản FreeRDP đang cài chưa hỗ trợ chuyển tiếp camera. "
-                "Giá trị vẫn được giữ trong file .rdp khi lưu."
+                "The installed FreeRDP does not support camera redirection yet. "
+                "The value is still kept in the .rdp file when you save."
             )
 
         # ------------------------------------------------------------ ổ đĩa
         drives = c.vbox()
-        self.all_drives = c.check("_Tất cả ổ đĩa, kể cả ổ cắm sau này")
+        self.all_drives = c.check("Drives that I plug in _later")
         self.all_drives.connect("toggled", self._on_all_drives)
         drives.pack_start(self.all_drives, False, False, 0)
 
@@ -187,11 +187,11 @@ class DevicesDialog(_SettingsDialog):
         scroll.add(view)
         drives.pack_start(scroll, True, True, 0)
 
-        add_btn = c.button("Thêm thư _mục...", self._on_add_folder)
+        add_btn = c.button("Add _folder...", self._on_add_folder)
         add_btn.set_halign(Gtk.Align.START)
         drives.pack_start(add_btn, False, False, 0)
 
-        self.body.pack_start(c.group("Ổ đĩa và thư mục", drives), True, True, 0)
+        self.body.pack_start(c.group("Drives and folders", drives), True, True, 0)
         self._fill_drives()
 
     # ------------------------------------------------------------------ ổ đĩa
@@ -227,12 +227,12 @@ class DevicesDialog(_SettingsDialog):
 
     def _on_add_folder(self, _button) -> None:
         chooser = Gtk.FileChooserDialog(
-            title="Chọn thư mục cần chuyển tiếp",
+            title="Choose a folder to redirect",
             transient_for=self,
             action=Gtk.FileChooserAction.SELECT_FOLDER,
         )
-        chooser.add_button("_Huỷ", Gtk.ResponseType.CANCEL)
-        chooser.add_button("_Chọn", Gtk.ResponseType.OK)
+        chooser.add_button("_Cancel", Gtk.ResponseType.CANCEL)
+        chooser.add_button("_Select", Gtk.ResponseType.OK)
         if chooser.run() == Gtk.ResponseType.OK:
             path = chooser.get_filename()
             if path and all(path != row[2] for row in self.store):
@@ -261,14 +261,14 @@ class DevicesDialog(_SettingsDialog):
 
 class GatewayDialog(_SettingsDialog):
     USAGE = [
-        (S.GW_DEFAULT, "Tự động phát hiện thiết lập RD Gateway"),
-        (S.GW_ALWAYS, "Dùng thiết lập RD Gateway dưới đây"),
-        (S.GW_IF_NEEDED, "Chỉ dùng khi kết nối trực tiếp thất bại"),
-        (S.GW_DISABLED, "Không dùng RD Gateway"),
+        (S.GW_DEFAULT, "Automatically detect RD Gateway server settings"),
+        (S.GW_ALWAYS, "Use these RD Gateway server settings"),
+        (S.GW_IF_NEEDED, "Use RD Gateway server only if the direct connection fails"),
+        (S.GW_DISABLED, "Do not use an RD Gateway server"),
     ]
 
     def __init__(self, parent, settings: Settings):
-        super().__init__(parent, "Thiết lập máy chủ RD Gateway", settings)
+        super().__init__(parent, "RD Gateway Server Settings", settings)
         self.set_default_size(440, -1)
 
         conn = c.vbox()
@@ -281,16 +281,16 @@ class GatewayDialog(_SettingsDialog):
         self.hostname = Gtk.Entry()
         self.hostname.set_text(settings.gatewayhostname)
         self.hostname.set_activates_default(True)
-        row = c.field_row("Tên _máy chủ:", self.hostname)
+        row = c.field_row("_Server name:", self.hostname)
         row.set_margin_start(c.INDENT + c.SPACING)
         conn.pack_start(row, False, False, 0)
 
-        self.bypass = c.check("_Bỏ qua gateway với địa chỉ nội bộ")
+        self.bypass = c.check("_Bypass RD Gateway server for local addresses")
         self.bypass.set_margin_start(c.INDENT + c.SPACING)
         self.bypass.set_active(current == S.GW_BYPASS_LOCAL)
         conn.pack_start(self.bypass, False, False, 0)
 
-        self.body.pack_start(c.group("Thiết lập kết nối", conn), False, False, 0)
+        self.body.pack_start(c.group("Connection settings", conn), False, False, 0)
 
         logon = c.vbox()
         labels = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
@@ -299,21 +299,21 @@ class GatewayDialog(_SettingsDialog):
         self.domain = Gtk.Entry()
         self.domain.set_text(settings.gatewaydomain)
         logon.pack_start(
-            c.field_row("Tên đăng _nhập:", self.username, labels), False, False, 0
+            c.field_row("_User name:", self.username, labels), False, False, 0
         )
-        logon.pack_start(c.field_row("Miề_n:", self.domain, labels), False, False, 0)
+        logon.pack_start(c.field_row("_Domain:", self.domain, labels), False, False, 0)
         self.same_creds = c.check(
-            "Dùng thông tin đăng _nhập gateway cho cả máy từ xa"
+            "Use my RD _Gateway credentials for the remote computer"
         )
         self.same_creds.set_active(settings.promptcredentialonce)
         logon.pack_start(self.same_creds, False, False, 0)
         logon.pack_start(
-            c.dim("Bỏ trống tên đăng nhập để dùng chung tài khoản với phiên."),
+            c.dim("Leave the user name empty to use the same account as the session."),
             False,
             False,
             0,
         )
-        self.body.pack_start(c.group("Thiết lập đăng nhập", logon), False, False, 0)
+        self.body.pack_start(c.group("Logon settings", logon), False, False, 0)
 
     def apply(self) -> None:
         st = self.settings
@@ -345,9 +345,9 @@ def ask_credentials(
     Trả về (username, domain, password, ghi nhớ) hoặc None nếu người dùng huỷ.
     """
     dialog = Gtk.Dialog(
-        title="Thông tin đăng nhập Windows", transient_for=parent, modal=True
+        title="Windows Security", transient_for=parent, modal=True
     )
-    dialog.add_button("_Huỷ", Gtk.ResponseType.CANCEL)
+    dialog.add_button("_Cancel", Gtk.ResponseType.CANCEL)
     dialog.add_button("_OK", Gtk.ResponseType.OK)
     dialog.set_default_response(Gtk.ResponseType.OK)
     dialog.set_default_size(400, -1)
@@ -357,7 +357,7 @@ def ask_credentials(
     header.pack_start(c.icon("dialog-password"), False, False, 0)
     header.pack_start(
         c.label(
-            f"Nhập thông tin đăng nhập để kết nối tới {st.host}.", wrap=True
+            f"Enter your credentials to connect to {st.host}.", wrap=True
         ),
         True,
         True,
@@ -381,10 +381,10 @@ def ask_credentials(
     pass_entry.set_input_purpose(Gtk.InputPurpose.PASSWORD)
     pass_entry.set_text(password or "")
     pass_entry.set_activates_default(True)
-    body.pack_start(c.field_row("Tên đăng _nhập:", user_entry, labels), False, False, 0)
-    body.pack_start(c.field_row("Mật _khẩu:", pass_entry, labels), False, False, 0)
+    body.pack_start(c.field_row("_User name:", user_entry, labels), False, False, 0)
+    body.pack_start(c.field_row("_Password:", pass_entry, labels), False, False, 0)
 
-    remember = c.check("_Ghi nhớ tôi")
+    remember = c.check("_Remember me")
     remember.set_active(st.save_credentials)
     remember.set_sensitive(allow_save)
     body.pack_start(remember, False, False, 0)
@@ -416,12 +416,12 @@ def ask_trust_certificate(parent, cert: ServerCert) -> tuple[bool, bool]:
     Trả về (đồng ý kết nối, ghi nhớ máy này).
     """
     dialog = Gtk.Dialog(
-        title="Không xác minh được danh tính máy tính từ xa",
+        title="Remote Desktop Connection",
         transient_for=parent,
         modal=True,
     )
-    dialog.add_button("_Không kết nối", Gtk.ResponseType.CANCEL)
-    dialog.add_button("_Kết nối", Gtk.ResponseType.OK)
+    dialog.add_button("Do _not connect", Gtk.ResponseType.CANCEL)
+    dialog.add_button("Co_nnect", Gtk.ResponseType.OK)
     dialog.set_default_response(Gtk.ResponseType.CANCEL)
     dialog.set_default_size(460, -1)
 
@@ -435,8 +435,8 @@ def ask_trust_certificate(parent, cert: ServerCert) -> tuple[bool, bool]:
     )
     header.pack_start(
         c.label(
-            "Không thể xác minh danh tính của máy tính từ xa. Bạn có muốn kết "
-            "nối dù vậy không?",
+            "The identity of the remote computer cannot be verified. Do you "
+            "want to connect anyway?",
             wrap=True,
         ),
         True,
@@ -452,11 +452,11 @@ def ask_trust_certificate(parent, cert: ServerCert) -> tuple[bool, bool]:
 
     grid = Gtk.Grid(column_spacing=c.MARGIN, row_spacing=4)
     rows = [
-        ("Máy chủ:", f"{cert.host}:{cert.port}"),
-        ("Chứng chỉ cấp cho:", cert.subject or "(không rõ)"),
-        ("Do:", cert.issuer or "(không rõ)"),
-        ("Hiệu lực:", f"{cert.not_before} – {cert.not_after}".strip(" –")),
-        ("Vân tay SHA-256:", cert.fingerprint_display),
+        ("Server:", f"{cert.host}:{cert.port}"),
+        ("Certificate issued to:", cert.subject or "(unknown)"),
+        ("Issued by:", cert.issuer or "(unknown)"),
+        ("Valid:", f"{cert.not_before} – {cert.not_after}".strip(" –")),
+        ("SHA-256 thumbprint:", cert.fingerprint_display),
     ]
     for i, (name, value) in enumerate(rows):
         key = c.label(name)
@@ -466,12 +466,12 @@ def ask_trust_certificate(parent, cert: ServerCert) -> tuple[bool, bool]:
         grid.attach(key, 0, i, 1, 1)
         grid.attach(val, 1, i, 1, 1)
 
-    expander = Gtk.Expander(label="Xem chứng chỉ")
+    expander = Gtk.Expander(label="View certificate")
     c.set_margins(grid, c.SPACING)
     expander.add(grid)
     body.pack_start(expander, False, False, 0)
 
-    remember = c.check("_Không hỏi lại khi kết nối tới máy tính này")
+    remember = c.check("_Don't ask me again for connections to this computer")
     body.pack_start(remember, False, False, 0)
 
     dialog.get_content_area().add(body)
@@ -497,7 +497,7 @@ def show_error(parent, title: str, message: str, detail: str | None = None) -> N
     )
     dialog.format_secondary_text(message)
     if detail:
-        expander = Gtk.Expander(label="Chi tiết")
+        expander = Gtk.Expander(label="Details")
         view = Gtk.TextView()
         view.set_editable(False)
         view.set_monospace(True)

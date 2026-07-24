@@ -12,22 +12,22 @@ from .. import common as c
 # thứ tự khớp S.CONNECTION_TYPE_LABELS và S.EXPERIENCE_EFFECTS.
 CONNECTION_LABELS = [
     (S.CONN_MODEM, "Modem (56 kbps)"),
-    (S.CONN_BROADBAND_LOW, "Băng thông rộng tốc độ thấp (256 kbps – 2 Mbps)"),
-    (S.CONN_SATELLITE, "Vệ tinh (2 – 16 Mbps, độ trễ cao)"),
-    (S.CONN_BROADBAND_HIGH, "Băng thông rộng tốc độ cao (2 – 10 Mbps)"),
-    (S.CONN_WAN, "WAN (10 Mbps trở lên, độ trễ cao)"),
-    (S.CONN_LAN, "LAN (10 Mbps trở lên)"),
-    (S.CONN_AUTODETECT, "Tự dò chất lượng đường truyền"),
+    (S.CONN_BROADBAND_LOW, "Low-speed broadband (256 kbps – 2 Mbps)"),
+    (S.CONN_SATELLITE, "Satellite (2 Mbps – 16 Mbps with high latency)"),
+    (S.CONN_BROADBAND_HIGH, "High-speed broadband (2 Mbps – 10 Mbps)"),
+    (S.CONN_WAN, "WAN (10 Mbps or higher with high latency)"),
+    (S.CONN_LAN, "LAN (10 Mbps or higher)"),
+    (S.CONN_AUTODETECT, "Detect connection quality automatically"),
 ]
 
 EFFECT_LABELS = [
-    "Ảnh nền desktop",
-    "Làm mịn phông chữ",
-    "Hiệu ứng kính mờ (desktop composition)",
-    "Hiện nội dung cửa sổ khi kéo",
-    "Hiệu ứng menu và cửa sổ",
-    "Giao diện trực quan (visual styles)",
-    "Bộ nhớ đệm ảnh bitmap lâu dài",
+    "Desktop background",
+    "Font smoothing",
+    "Desktop composition",
+    "Show window contents while dragging",
+    "Menu and window animation",
+    "Visual styles",
+    "Persistent bitmap caching",
 ]
 
 
@@ -41,7 +41,7 @@ class ExperienceTab(Gtk.Box):
         perf = c.vbox()
         perf.pack_start(
             c.label(
-                "Chọn tốc độ kết nối để tối ưu hiệu năng.",
+                "Choose your connection speed to optimize performance.",
                 wrap=True,
             ),
             False,
@@ -61,9 +61,9 @@ class ExperienceTab(Gtk.Box):
             effects.pack_start(btn, False, False, 0)
         perf.pack_start(effects, False, False, 0)
 
-        self.pack_start(c.group("Hiệu năng", perf), False, False, 0)
+        self.pack_start(c.group("Performance", perf), False, False, 0)
 
-        self.reconnect = c.check("_Tự kết nối lại nếu bị rớt")
+        self.reconnect = c.check("_Reconnect if the connection is dropped")
         self.pack_start(self.reconnect, False, False, 0)
 
     # --------------------------------------------------------------- nạp / ghi

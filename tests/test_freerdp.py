@@ -74,8 +74,11 @@ class MappingTest(unittest.TestCase):
         self.assertIn("/monitors:0,1", args)
 
     def test_span_monitors(self):
+        # /multimon thắng +span (xem build_args), nên phải tắt multimon mặc
+        # định đi mới thấy được cờ span.
         st = Settings.new_default()
         st.full_address = "pc"
+        st.use_multimon = False
         st.rdp.set_bool("span monitors", True)
         self.assertIn("+span", freerdp.build_args(st))
 

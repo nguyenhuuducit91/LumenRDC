@@ -1,9 +1,14 @@
 #!/bin/sh
-# Cài mstsc vào thư mục của người dùng — không cần sudo, không đụng /usr.
+# Cài mstsc vào thư mục của người dùng — không đụng /usr. Chỉ cần sudo khi
+# phải cài FreeRDP hộ.
 #
 #   ./packaging/install.sh              cài vào ~/.local
 #   ./packaging/install.sh --prefix DIR cài vào chỗ khác
+#   ./packaging/install.sh --no-deps    đừng tự cài FreeRDP, chỉ cảnh báo
 #   ./packaging/install.sh --uninstall  gỡ ra, trả lại như cũ
+#
+# Thiếu FreeRDP thì script tự gọi "apt install freerdp-x11" (cần sudo).
+# Có sẵn rồi thì bỏ qua, không cài lại.
 #
 # Cài những gì:
 #   <prefix>/bin/mstsc                                  launcher
@@ -25,9 +30,11 @@ usage() { awk 'NR > 1 { if (!/^#/) exit; sub(/^# ?/, ""); print }' "$0"; }
 
 prefix=""
 action="install"
+deps=1
 while [ $# -gt 0 ]; do
     case $1 in
         --uninstall|-u) action="uninstall" ;;
+        --no-deps)      deps=0 ;;
         --prefix=*)     prefix=${1#--prefix=} ;;
         --prefix)
             shift
@@ -112,13 +119,51 @@ if command -v "$python" >/dev/null 2>&1 &&
     warn "Thiếu GTK 3 cho Python. Cài: sudo apt install python3-gi gir1.2-gtk-3.0"
 fi
 
-have_freerdp=0
-for b in xfreerdp3 xfreerdp sdl-freerdp3 sdl-freerdp wlfreerdp3 wlfreerdp; do
-    if command -v "$b" >/dev/null 2>&1; then have_freerdp=1; break; fi
-done
-if [ "$have_freerdp" = 0 ]; then
+# FreeRDP: có sẵn thì thôi, thiếu thì cài — apt gọi tên gói khác nhau tuỳ bản
+# phát hành, thử lần lượt cho tới khi có một cái tồn tại trong kho.
+FREERDP_BINS="xfreerdp3 xfreerdp sdl-freerdp3 sdl-freerdp wlfreerdp3 wlfreerdp"
+FREERDP_PKGS="freerdp3-x11 freerdp2-x11 freerdp-x11"
+
+have_freerdp() {
+    for b in $FREERDP_BINS; do
+        command -v "$b" >/dev/null 2>&1 && return 0
+    done
+    return 1
+}
+
+# Chạy lệnh cần quyền quản trị: là root rồi thì chạy thẳng, không thì mượn sudo.
+as_root() {
+    if [ "$(id -u)" = 0 ]; then
+        "$@"
+    elif command -v sudo >/dev/null 2>&1; then
+        sudo "$@"
+    else
+        return 127
+    fi
+}
+
+install_freerdp() {
+    command -v apt-get >/dev/null 2>&1 || return 1
+    for p in $FREERDP_PKGS; do
+        apt-cache show "$p" >/dev/null 2>&1 || continue
+        echo "  → Thiếu FreeRDP, đang cài $p (có thể hỏi mật khẩu sudo)…"
+        as_root apt-get install -y "$p" || return 1
+        hash -r 2>/dev/null || true
+        return 0
+    done
+    return 1
+}
+
+if have_freerdp; then
+    :
+elif [ "$deps" = 0 ]; then
     warn "Không có FreeRDP — giao diện chạy được nhưng chưa kết nối được."
-    warn "Cài: sudo apt install freerdp3-x11   (hoặc freerdp2-x11)"
+    warn "Cài: sudo apt install freerdp3-x11   (hoặc freerdp2-x11, freerdp-x11)"
+elif install_freerdp && have_freerdp; then
+    echo "  ✓ Đã cài FreeRDP."
+else
+    warn "Không cài được FreeRDP tự động — giao diện chạy được nhưng chưa kết nối được."
+    warn "Cài tay: sudo apt install freerdp3-x11   (hoặc freerdp2-x11, freerdp-x11)"
 fi
 
 # --------------------------------------------------------------------------

@@ -36,7 +36,7 @@ class Application(Gtk.Application):
         if self.options.edit:
             self.window.options_btn.set_active(True)
         if load_error:
-            dialogs.show_error(self.window, "Không mở được file", load_error)
+            dialogs.show_error(self.window, "Cannot open file", load_error)
         elif self.options.auto_connect:
             GLib.idle_add(self.window.on_connect)
 

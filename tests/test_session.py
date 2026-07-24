@@ -132,8 +132,8 @@ class ExitCodeTest(unittest.TestCase):
     def test_known_failures_have_a_message(self):
         from mstsc_app import freerdp
 
-        self.assertIn("Xác thực", freerdp.describe_exit(134))
-        self.assertIn("tên máy chủ", freerdp.describe_exit(140))
+        self.assertIn("Authentication failed", freerdp.describe_exit(134))
+        self.assertIn("server name", freerdp.describe_exit(140))
 
     def test_unknown_code_still_reports_something(self):
         from mstsc_app import freerdp
@@ -145,7 +145,7 @@ class ExitCodeTest(unittest.TestCase):
     def test_signal_is_reported_as_such(self):
         from mstsc_app import freerdp
 
-        self.assertIn("tín hiệu 9", freerdp.describe_exit(-9))
+        self.assertIn("signal 9", freerdp.describe_exit(-9))
 
 
 if __name__ == "__main__":

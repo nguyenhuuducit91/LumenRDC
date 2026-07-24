@@ -31,8 +31,8 @@ INSTALL_HINT = "sudo apt install freerdp-x11"
 class FreeRdpNotFound(RuntimeError):
     def __init__(self):
         super().__init__(
-            "Không tìm thấy chương trình FreeRDP.\n\n"
-            f"Cài bằng lệnh:\n    {INSTALL_HINT}"
+            "The FreeRDP program was not found.\n\n"
+            f"Install it with:\n    {INSTALL_HINT}"
         )
 
 
@@ -357,16 +357,18 @@ NORMAL_EXIT_CODES = frozenset({0, 2, 11, 12})
 # tình huống, không chép từ tài liệu. Mã không có trong bảng sẽ hiển thị kèm
 # phần cuối của stderr để còn lần được nguyên nhân.
 EXIT_CODES = {
-    1: "Phiên bị ngắt kết nối.",
-    24: "Tham số dòng lệnh không hợp lệ.",
-    133: "Máy chủ không chấp nhận phương thức bảo mật đã chọn.",
-    134: "Xác thực thất bại: sai tên đăng nhập hoặc mật khẩu.",
-    136: "Thiếu thông tin đăng nhập.",
-    140: "Không phân giải được tên máy chủ.",
-    141: "Không kết nối được tới máy chủ. Kiểm tra máy đã bật, đúng cổng, "
-         "và không bị tường lửa chặn.",
-    143: "Không thiết lập được kênh mã hoá TLS, hoặc chứng chỉ bị từ chối.",
-    147: "Kết nối bị gián đoạn, hoặc cổng đang mở không phải dịch vụ RDP.",
+    1: "The session was disconnected.",
+    24: "Invalid command line arguments.",
+    133: "The server did not accept the selected security method.",
+    134: "Authentication failed: wrong user name or password.",
+    136: "Credentials are missing.",
+    140: "The server name could not be resolved.",
+    141: "Cannot connect to the server. Check that the computer is on, "
+         "that the port is right, and that no firewall is blocking it.",
+    143: "The TLS channel could not be established, or the certificate was "
+         "rejected.",
+    147: "The connection was interrupted, or the open port is not an RDP "
+         "service.",
 }
 
 
@@ -376,9 +378,9 @@ def describe_exit(code: int, stderr_tail: str = "") -> str | None:
         return None
     if code < 0:
         # Popen.wait() trả về -N khi tiến trình bị tín hiệu N kết thúc.
-        message = f"FreeRDP bị kết thúc bởi tín hiệu {-code}."
+        message = f"FreeRDP was terminated by signal {-code}."
     else:
-        message = EXIT_CODES.get(code) or f"FreeRDP kết thúc với mã {code}."
+        message = EXIT_CODES.get(code) or f"FreeRDP exited with code {code}."
     tail = stderr_tail.strip()
     if tail:
         lines = [l for l in tail.splitlines() if l.strip()][-4:]

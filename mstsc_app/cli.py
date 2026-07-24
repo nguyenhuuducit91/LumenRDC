@@ -12,21 +12,21 @@ import os
 from dataclasses import dataclass
 
 USAGE = """\
-Cách dùng: mstsc [<file kết nối>] [/v:<máy chủ[:cổng]>] [tuỳ chọn]
+Usage: mstsc [<connection file>] [/v:<server[:port]>] [options]
 
-  <file kết nối>   file .rdp cần mở
-  /v:<máy chủ>     máy tính cần kết nối, kèm cổng nếu khác 3389
-  /f               mở phiên ở chế độ toàn màn hình
-  /w:<rộng>        chiều rộng cửa sổ phiên, tính bằng điểm ảnh
-  /h:<cao>         chiều cao cửa sổ phiên, tính bằng điểm ảnh
-  /span            trải phiên qua nhiều màn hình xếp ngang nhau
-  /multimon        dùng toàn bộ màn hình cho phiên
-  /admin           kết nối tới phiên quản trị của máy chủ
-  /restrictedAdmin kết nối ở chế độ Restricted Admin (không gửi mật khẩu)
-  /prompt          luôn hỏi lại thông tin đăng nhập
-  /public          chế độ công cộng: không lưu mật khẩu và lịch sử
-  /edit <file>     mở file .rdp để chỉnh sửa, không kết nối
-  /?               hiện phần trợ giúp này
+  <connection file>  the .rdp file to open
+  /v:<server>        computer to connect to, with a port if not 3389
+  /f                 start the session in full screen
+  /w:<width>         width of the session window, in pixels
+  /h:<height>        height of the session window, in pixels
+  /span              span the session across monitors placed side by side
+  /multimon          use all monitors for the session
+  /admin             connect to the admin session of the server
+  /restrictedAdmin   connect in Restricted Admin mode (no password sent)
+  /prompt            always ask for credentials
+  /public            public mode: do not save passwords or history
+  /edit <file>       open an .rdp file for editing without connecting
+  /?                 show this help
 """
 
 
@@ -78,7 +78,7 @@ def parse(argv: list[str]) -> Options:
             continue
         if not arg.startswith("/"):
             if opts.path is not None:
-                raise CliError(f"Chỉ mở được một file mỗi lần: {arg}")
+                raise CliError(f"Only one file can be opened at a time: {arg}")
             opts.path = os.path.abspath(os.path.expanduser(arg))
             continue
 
@@ -86,14 +86,14 @@ def parse(argv: list[str]) -> Options:
         # trỏ tới một file có thật.
         if os.path.isfile(arg):
             if opts.path is not None:
-                raise CliError(f"Chỉ mở được một file mỗi lần: {arg}")
+                raise CliError(f"Only one file can be opened at a time: {arg}")
             opts.path = os.path.abspath(arg)
             continue
 
         name, value = _split(arg)
         if name == "v":
             if not value:
-                raise CliError("Thiếu tên máy chủ sau /v:")
+                raise CliError("Missing server name after /v:")
             opts.server = value
         elif name == "f":
             opts.fullscreen = True
@@ -123,16 +123,16 @@ def parse(argv: list[str]) -> Options:
                 opts.path = os.path.abspath(os.path.expanduser(argv[i]))
                 i += 1
             else:
-                raise CliError("/edit cần một file .rdp")
+                raise CliError("/edit needs an .rdp file")
         else:
-            raise CliError(f"Tham số không nhận ra: {arg}")
+            raise CliError(f"Unrecognized option: {arg}")
 
     if opts.width and not opts.height or opts.height and not opts.width:
-        raise CliError("/w và /h phải đi cùng nhau.")
+        raise CliError("/w and /h must be used together.")
     return opts
 
 
 def _positive_int(value: str, flag: str) -> int:
     if not value.isdigit() or int(value) <= 0:
-        raise CliError(f"{flag} cần một số điểm ảnh dương.")
+        raise CliError(f"{flag} needs a positive number of pixels.")
     return int(value)

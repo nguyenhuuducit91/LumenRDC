@@ -119,6 +119,36 @@ def combo(pairs: list[tuple[int, str]]) -> Gtk.ComboBoxText:
     return cb
 
 
+def host_combo() -> Gtk.ComboBoxText:
+    """Ô "Computer": combo có ô nhập, kèm lớp CSS cho nút mũi tên dính liền.
+
+    Không có lớp này thì nút mũi tên rơi vào rule nút thường trong style.css và
+    nở ra thành một ô trắng rỗng rộng bằng nút Save.
+    """
+    cb = Gtk.ComboBoxText.new_with_entry()
+    cb.get_style_context().add_class("mstsc-combo-entry")
+    return cb
+
+
+def fill_host_combo(cb: Gtk.ComboBoxText, current: str) -> None:
+    """Đổ danh sách máy đã kết nối vào combo rồi đặt lại chữ đang nhập.
+
+    Danh sách gộp MRU và các máy đã có hồ sơ, để mọi máy từng dùng đều chọn
+    lại được. Đặt text sau cùng vì ``remove_all()`` xoá luôn chữ trong ô nhập.
+    """
+    from .. import config, profiles
+
+    cb.remove_all()
+    seen: list[str] = []
+    for item in list(config.load_recent()) + profiles.hosts():
+        if item and item.lower() not in [s.lower() for s in seen]:
+            seen.append(item)
+            cb.append_text(item)
+    if current and current.lower() not in [s.lower() for s in seen]:
+        cb.prepend_text(current)
+    cb.get_child().set_text(current or "")
+
+
 def combo_get(cb: Gtk.ComboBoxText, default: int = 0) -> int:
     active = cb.get_active_id()
     try:

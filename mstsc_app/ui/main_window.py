@@ -12,7 +12,7 @@ import threading
 
 from gi.repository import Gdk, GLib, Gtk
 
-from .. import APP_NAME, certs, config, creds, freerdp
+from .. import APP_NAME, certs, config, creds, freerdp, profiles
 from .. import settings as S
 from ..session import Session
 from ..settings import Settings, default_rdp_dir
@@ -46,6 +46,9 @@ class MainWindow(Gtk.ApplicationWindow):
         # Chế độ /public: không đụng tới keyring lẫn lịch sử máy đã kết nối.
         self.public = public
         self._connecting = False
+        # Cờ chống đệ quy: nạp hồ sơ -> load_settings -> đổ lại combo -> phát
+        # tín hiệu "changed" -> lại nạp hồ sơ.
+        self._applying_profile = False
 
         self.set_resizable(True)
         self.set_default_size(*COLLAPSED_SIZE)
@@ -118,15 +121,15 @@ class MainWindow(Gtk.ApplicationWindow):
     def _build_actions(self) -> Gtk.Widget:
         box = c.hbox(margin=c.MARGIN)
         self.options_btn = Gtk.ToggleButton()
-        self.options_btn.set_label("Hiện _tuỳ chọn")
+        self.options_btn.set_label("Show _Options")
         self.options_btn.set_use_underline(True)
         self.options_btn.connect("toggled", self._on_toggle_options)
         box.pack_start(self.options_btn, False, False, 0)
 
-        help_btn = c.button("Trợ _giúp", self._on_help)
+        help_btn = c.button("_Help", self._on_help)
         box.pack_end(help_btn, False, False, 0)
 
-        self.connect_btn = c.button("_Kết nối", lambda *_: self.on_connect())
+        self.connect_btn = c.button("Co_nnect", lambda *_: self.on_connect())
         self.connect_btn.get_style_context().add_class("suggested-action")
         self.connect_btn.set_can_default(True)
         box.pack_end(self.connect_btn, False, False, 0)
@@ -144,7 +147,7 @@ class MainWindow(Gtk.ApplicationWindow):
             # show_all() không làm gì nếu no_show_all còn bật, nên gỡ cờ trước.
             self.notebook.set_no_show_all(False)
             self.notebook.show_all()
-            button.set_label("Ẩn _tuỳ chọn")
+            button.set_label("Hide _Options")
             self.resize(*EXPANDED_SIZE)
         else:
             self.store_settings()
@@ -152,7 +155,7 @@ class MainWindow(Gtk.ApplicationWindow):
             self.notebook.hide()
             self.notebook.set_no_show_all(True)
             self.simple.show_all()
-            button.set_label("Hiện _tuỳ chọn")
+            button.set_label("Show _Options")
             self.resize(COLLAPSED_SIZE[0], 1)
 
     @property
@@ -176,6 +179,37 @@ class MainWindow(Gtk.ApplicationWindow):
                 tab.store(self.settings)
         else:
             self.simple.store(self.settings)
+
+    # ------------------------------------------------------- hồ sơ theo máy
+
+    def apply_profile(self, host: str) -> bool:
+        """Chọn một máy trong ô thả xuống: nạp lại thiết lập đã lưu của máy đó.
+
+        Điền cả tên đăng nhập và (nếu keyring có) mật khẩu, nên chọn xong chỉ
+        cần bấm Connect. Chưa có hồ sơ thì giữ nguyên những gì đang nhập.
+        """
+        if self._applying_profile or self.public or not host:
+            return False
+        st = profiles.load(host)
+        if st is None:
+            return False
+        st.password = creds.load(st)
+        st.save_credentials = st.password is not None
+        self._applying_profile = True
+        try:
+            self.load_settings(st)
+        finally:
+            self._applying_profile = False
+        return True
+
+    def remember_profile(self) -> None:
+        """Lưu thiết lập hiện tại thành hồ sơ của máy đang nhập."""
+        if self.public:
+            return
+        profiles.save(self.settings)
+        st = self.settings
+        if st.save_credentials and st.password and creds.is_available():
+            creds.save(st, st.password)
 
     def _update_title(self) -> None:
         path = self.settings.path
@@ -201,12 +235,12 @@ class MainWindow(Gtk.ApplicationWindow):
 
     def on_open(self) -> None:
         chooser = Gtk.FileChooserDialog(
-            title="Mở kết nối đã lưu",
+            title="Open a saved connection",
             transient_for=self,
             action=Gtk.FileChooserAction.OPEN,
         )
-        chooser.add_button("_Huỷ", Gtk.ResponseType.CANCEL)
-        chooser.add_button("_Mở", Gtk.ResponseType.OK)
+        chooser.add_button("_Cancel", Gtk.ResponseType.CANCEL)
+        chooser.add_button("_Open", Gtk.ResponseType.OK)
         chooser.set_current_folder(default_rdp_dir())
         chooser.add_filter(_rdp_filter())
         chooser.add_filter(_all_filter())
@@ -222,7 +256,7 @@ class MainWindow(Gtk.ApplicationWindow):
             st = Settings.load(path)
         except OSError as exc:
             dialogs.show_error(
-                self, "Không mở được file", f"{path}\n\n{exc.strerror or exc}"
+                self, "Cannot open file", f"{path}\n\n{exc.strerror or exc}"
             )
             return False
         st.password = creds.load(st)
@@ -240,12 +274,12 @@ class MainWindow(Gtk.ApplicationWindow):
     def on_save_as(self) -> None:
         self.store_settings()
         chooser = Gtk.FileChooserDialog(
-            title="Lưu kết nối",
+            title="Save connection",
             transient_for=self,
             action=Gtk.FileChooserAction.SAVE,
         )
-        chooser.add_button("_Huỷ", Gtk.ResponseType.CANCEL)
-        chooser.add_button("_Lưu", Gtk.ResponseType.OK)
+        chooser.add_button("_Cancel", Gtk.ResponseType.CANCEL)
+        chooser.add_button("_Save", Gtk.ResponseType.OK)
         chooser.set_do_overwrite_confirmation(True)
         chooser.set_current_folder(
             os.path.dirname(self.settings.path) if self.settings.path
@@ -270,21 +304,24 @@ class MainWindow(Gtk.ApplicationWindow):
             self.settings.save(path)
         except OSError as exc:
             dialogs.show_error(
-                self, "Không lưu được file", f"{path}\n\n{exc.strerror or exc}"
+                self, "Cannot save file", f"{path}\n\n{exc.strerror or exc}"
             )
             return
+        # Lưu file cũng là lưu hồ sơ của máy đó: lần sau chọn máy trong ô thả
+        # xuống là có lại nguyên thiết lập, kèm tên đăng nhập và mật khẩu.
+        self.remember_profile()
         self._update_title()
-        self.notify(f"Đã lưu {os.path.basename(path)}.")
+        self.notify(f"Saved {os.path.basename(path)}.")
 
     # --------------------------------------------------------------- trợ giúp
 
     def _on_help(self, _button) -> None:
-        binary_line = "Chưa tìm thấy FreeRDP trên máy."
+        binary_line = "FreeRDP was not found on this computer."
         try:
             binary, kind = freerdp.find_binary()
-            binary_line = f"Dùng {binary} (client {kind})."
+            binary_line = f"Using {binary} ({kind} client)."
         except freerdp.FreeRdpNotFound:
-            binary_line += f" Cài bằng: {freerdp.INSTALL_HINT}"
+            binary_line += f" Install it with: {freerdp.INSTALL_HINT}"
 
         dialog = Gtk.MessageDialog(
             transient_for=self,
@@ -294,10 +331,13 @@ class MainWindow(Gtk.ApplicationWindow):
             text=APP_NAME,
         )
         dialog.format_secondary_text(
-            "Nhập tên hoặc địa chỉ IP của máy tính Windows cần điều khiển, "
-            "rồi bấm Kết nối. Bấm \"Hiện tuỳ chọn\" để chỉnh màn hình, âm "
-            "thanh, thiết bị chuyển tiếp và các thiết lập nâng cao; cấu hình "
-            "lưu được ra file .rdp dùng chung với mstsc trên Windows.\n\n"
+            "Type the name or IP address of the Windows computer you want to "
+            "control, then click Connect. Click \"Show Options\" to change the "
+            "display, audio, redirected devices and advanced settings; the "
+            "configuration can be saved to an .rdp file that also works with "
+            "mstsc on Windows.\n\n"
+            "Picking a computer from the drop-down list restores the settings "
+            "and credentials saved for that computer.\n\n"
             + binary_line
         )
         dialog.run()
@@ -314,16 +354,16 @@ class MainWindow(Gtk.ApplicationWindow):
         if not st.host:
             dialogs.show_error(
                 self,
-                "Thiếu tên máy tính",
-                "Hãy nhập tên hoặc địa chỉ IP của máy tính từ xa.",
+                "Computer name is missing",
+                "Type the name or IP address of the remote computer.",
             )
             return
         if not freerdp.is_available():
             dialogs.show_error(
                 self,
-                "Không tìm thấy FreeRDP",
-                "Ứng dụng cần FreeRDP để mở phiên làm việc.",
-                detail=f"Cài bằng lệnh:\n    {freerdp.INSTALL_HINT}",
+                "FreeRDP was not found",
+                "This app needs FreeRDP to open a remote session.",
+                detail=f"Install it with:\n    {freerdp.INSTALL_HINT}",
             )
             return
 
@@ -340,7 +380,7 @@ class MainWindow(Gtk.ApplicationWindow):
             return
 
         progress = _ProgressDialog(
-            self, f"Đang kiểm tra danh tính của {st.host}..."
+            self, f"Verifying the identity of {st.host}..."
         )
         host, port = st.host, st.port
         result: dict = {}
@@ -371,8 +411,8 @@ class MainWindow(Gtk.ApplicationWindow):
             if st.authentication_level == S.AUTH_DO_NOT_CONNECT:
                 dialogs.show_error(
                     self,
-                    "Không xác minh được máy chủ",
-                    error or "Không lấy được chứng chỉ của máy chủ.",
+                    "The remote computer could not be verified",
+                    error or "The server certificate could not be retrieved.",
                 )
                 self._reset_connect()
                 return
@@ -393,9 +433,9 @@ class MainWindow(Gtk.ApplicationWindow):
         if st.authentication_level == S.AUTH_DO_NOT_CONNECT:
             dialogs.show_error(
                 self,
-                "Không kết nối",
-                "Chứng chỉ của máy chủ không hợp lệ và bạn đã chọn không kết "
-                "nối trong trường hợp này.",
+                "Not connected",
+                "The server certificate is not valid and you chose not to "
+                "connect in that case.",
                 detail="\n".join(cert.problems),
             )
             self._reset_connect()
@@ -447,6 +487,8 @@ class MainWindow(Gtk.ApplicationWindow):
         if not self.public:
             config.add_recent(st.full_address)
             self._save_default_rdp()
+            # Nhớ nguyên thiết lập của lần kết nối này cho riêng máy đó.
+            self.remember_profile()
 
         # Chế độ nhúng: mở cửa sổ phiên riêng của app, lấy XID rồi truyền cho
         # FreeRDP qua /parent-window. Không lấy được XID thì lùi về cửa sổ rời.
@@ -466,7 +508,7 @@ class MainWindow(Gtk.ApplicationWindow):
         except (freerdp.FreeRdpNotFound, OSError) as exc:
             self.session = None
             self._close_embedded_window()
-            dialogs.show_error(self, "Không mở được phiên làm việc", str(exc))
+            dialogs.show_error(self, "The remote session could not be started", str(exc))
             self._reset_connect()
             return
 
@@ -519,7 +561,7 @@ class MainWindow(Gtk.ApplicationWindow):
         self.show()
         self.present()
         if message:
-            dialogs.show_error(self, "Phiên làm việc đã kết thúc", message)
+            dialogs.show_error(self, "The remote session has ended", message)
         return False
 
     def _reset_connect(self) -> None:
@@ -552,8 +594,8 @@ class MainWindow(Gtk.ApplicationWindow):
         if self.session and self.session.is_running:
             if not dialogs.ask_yes_no(
                 self,
-                "Đang có phiên làm việc",
-                "Đóng ứng dụng sẽ ngắt phiên làm việc đang chạy. Tiếp tục?",
+                "A remote session is running",
+                "Closing the app will disconnect the running session. Continue?",
             ):
                 return True
             self.session.stop()
@@ -569,39 +611,48 @@ class _SimplePanel(Gtk.Box):
         c.set_margins(self, c.MARGIN)
 
         labels = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
-        self.computer = Gtk.ComboBoxText.new_with_entry()
+        self.computer = c.host_combo()
         entry = self.computer.get_child()
         entry.set_activates_default(True)
-        entry.set_placeholder_text("Ví dụ: computer.fabrikam.com")
-        self.pack_start(c.field_row("Máy _tính:", self.computer, labels), False, False, 0)
+        entry.set_placeholder_text("Example: computer.fabrikam.com")
+        self.computer.connect("changed", self._on_computer_changed)
+        self.pack_start(c.field_row("_Computer:", self.computer, labels), False, False, 0)
 
         self.username = Gtk.Entry()
         self.username.set_activates_default(True)
         self.pack_start(
-            c.field_row("Tên đăng _nhập:", self.username, labels), False, False, 0
+            c.field_row("_User name:", self.username, labels), False, False, 0
         )
 
-        self.hint = c.dim("Bạn sẽ được hỏi thông tin đăng nhập khi kết nối.")
+        self.hint = c.dim("You will be asked for credentials when you connect.")
         self.pack_start(self.hint, False, False, 0)
 
     def load(self, st: Settings) -> None:
-        self.computer.remove_all()
-        for item in config.load_recent():
-            self.computer.append_text(item)
-        self.computer.get_child().set_text(st.full_address)
+        c.fill_host_combo(self.computer, st.full_address)
         self.username.set_text(st.display_username)
         if not self.window.public and creds.has_saved(st):
             self.hint.set_markup(
-                "<small>Thông tin đăng nhập đã lưu sẽ được dùng khi kết nối.</small>"
+                "<small>Saved credentials will be used to connect.</small>"
             )
         else:
             self.hint.set_markup(
-                "<small>Bạn sẽ được hỏi thông tin đăng nhập khi kết nối.</small>"
+                "<small>You will be asked for credentials when you connect.</small>"
             )
 
     def store(self, st: Settings) -> None:
         st.full_address = self.computer.get_child().get_text().strip()
         st.set_display_username(self.username.get_text())
+
+    def _on_computer_changed(self, combo) -> None:
+        """Chọn một máy trong danh sách -> điền lại thiết lập đã lưu của máy đó.
+
+        Chỉ phản ứng khi người dùng chọn từ danh sách (``get_active`` khác -1);
+        gõ tay thì active là -1 nên không đụng gì.
+        """
+        if combo.get_active() < 0:
+            return
+        host = combo.get_child().get_text().strip()
+        self.window.apply_profile(host)
 
 
 class _ProgressDialog(Gtk.Dialog):
@@ -611,7 +662,7 @@ class _ProgressDialog(Gtk.Dialog):
         super().__init__(title=APP_NAME, transient_for=parent, modal=True)
         self.cancelled = False
         self.set_deletable(False)
-        self.add_button("_Huỷ", Gtk.ResponseType.CANCEL)
+        self.add_button("_Cancel", Gtk.ResponseType.CANCEL)
         self.connect("response", self._on_response)
 
         body = c.hbox(spacing=c.MARGIN, margin=c.MARGIN)
@@ -631,7 +682,7 @@ class _ProgressDialog(Gtk.Dialog):
 
 def _rdp_filter() -> Gtk.FileFilter:
     f = Gtk.FileFilter()
-    f.set_name("Kết nối Remote Desktop (*.rdp)")
+    f.set_name("Remote Desktop Connection (*.rdp)")
     f.add_pattern("*.rdp")
     f.add_pattern("*.RDP")
     return f
@@ -639,6 +690,6 @@ def _rdp_filter() -> Gtk.FileFilter:
 
 def _all_filter() -> Gtk.FileFilter:
     f = Gtk.FileFilter()
-    f.set_name("Tất cả file")
+    f.set_name("All files")
     f.add_pattern("*")
     return f

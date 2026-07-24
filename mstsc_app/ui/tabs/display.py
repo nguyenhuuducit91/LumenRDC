@@ -15,17 +15,17 @@ _FULLSCREEN_INDEX = len(_STEPS)
 # settings.py giữ nguyên chuỗi tiếng Anh của mstsc để mô tả format .rdp;
 # phần hiển thị thì dịch ở đây.
 COLOR_DEPTH_LABELS = [
-    (15, "Màu cao (15 bit)"),
-    (16, "Màu cao (16 bit)"),
-    (24, "Màu thật (24 bit)"),
-    (32, "Chất lượng cao nhất (32 bit)"),
+    (15, "High Color (15 bit)"),
+    (16, "High Color (16 bit)"),
+    (24, "True Color (24 bit)"),
+    (32, "Highest Quality (32 bit)"),
 ]
 
 # Tỷ lệ hiển thị (khoá .rdp "desktopscalefactor"): với màn hình độ phân giải cao,
 # 100% làm chữ và biểu tượng bên máy từ xa bé xíu. Các mức dưới đây trùng với
 # mức DPI Windows cho chọn trong Settings > Display > Scale.
 SCALE_LABELS = [
-    (100, "100% (không phóng)"),
+    (100, "100% (no scaling)"),
     (125, "125%"),
     (140, "140%"),
     (150, "150%"),
@@ -44,8 +44,8 @@ class DisplayTab(Gtk.Box):
         disp = c.vbox()
         disp.pack_start(
             c.label(
-                "Chọn kích thước màn hình cho phiên làm việc. Kéo hết sang phải "
-                "để dùng toàn màn hình.",
+                "Choose the size of your remote desktop. Drag the slider all the "
+                "way to the right to use the full screen.",
                 wrap=True,
             ),
             False,
@@ -58,28 +58,28 @@ class DisplayTab(Gtk.Box):
         )
         self.scale.set_draw_value(False)
         self.scale.set_has_origin(False)
-        self.scale.add_mark(0, Gtk.PositionType.BOTTOM, "Nhỏ")
-        self.scale.add_mark(_FULLSCREEN_INDEX, Gtk.PositionType.BOTTOM, "Toàn màn hình")
+        self.scale.add_mark(0, Gtk.PositionType.BOTTOM, "Small")
+        self.scale.add_mark(_FULLSCREEN_INDEX, Gtk.PositionType.BOTTOM, "Full Screen")
         self.scale.connect("value-changed", self._on_scale)
         disp.pack_start(self.scale, False, False, 0)
 
         self.size_label = c.label("", xalign=0.5)
         disp.pack_start(self.size_label, False, False, 0)
 
-        self.multimon = c.check("Dùng _tất cả màn hình cho phiên từ xa")
+        self.multimon = c.check("Use _all my monitors for the remote session")
         disp.pack_start(self.multimon, False, False, 0)
 
-        self.smart_sizing = c.check("Co _giãn nội dung theo cửa sổ")
+        self.smart_sizing = c.check("_Stretch the content to fit the window")
         disp.pack_start(self.smart_sizing, False, False, 0)
 
-        self.pack_start(c.group("Cấu hình hiển thị", disp), False, False, 0)
+        self.pack_start(c.group("Display configuration", disp), False, False, 0)
 
         # ------------------------------------------------------ Tỷ lệ hiển thị
         zoom = c.vbox()
         zoom.pack_start(
             c.label(
-                "Phóng to chữ và biểu tượng của máy từ xa. Dùng khi màn hình có "
-                "độ phân giải cao làm mọi thứ hiển thị quá nhỏ.",
+                "Enlarge the text and icons of the remote computer. Use this when "
+                "a high-resolution display makes everything too small.",
                 wrap=True,
             ),
             False,
@@ -91,26 +91,26 @@ class DisplayTab(Gtk.Box):
         zoom.pack_start(self.scale_factor, False, False, 0)
 
         self.dynamic_resolution = c.check(
-            "Tự đổi độ _phân giải theo kích thước cửa sổ"
+            "Update the resolution when I resi_ze the window"
         )
         zoom.pack_start(self.dynamic_resolution, False, False, 0)
-        self.pack_start(c.group("Tỷ lệ hiển thị", zoom), False, False, 0)
+        self.pack_start(c.group("Display scaling", zoom), False, False, 0)
 
         # ---------------------------------------------------------------- Colors
         colors = c.vbox()
-        colors.pack_start(c.label("Chọn độ sâu màu cho phiên từ xa."), False, False, 0)
+        colors.pack_start(c.label("Choose the color depth of the remote session."), False, False, 0)
         self.bpp = c.combo(COLOR_DEPTH_LABELS)
         self.bpp.set_halign(Gtk.Align.START)
         colors.pack_start(self.bpp, False, False, 0)
-        self.pack_start(c.group("Màu sắc", colors), False, False, 0)
+        self.pack_start(c.group("Colors", colors), False, False, 0)
 
         # ------------------------------------------------------------- linh tinh
         self.connection_bar = c.check(
-            "Hiện thanh _kết nối khi dùng toàn màn hình"
+            "_Display the connection bar when I use the full screen"
         )
         self.pack_start(self.connection_bar, False, False, 0)
 
-        self.pin_bar = c.check("_Ghim thanh kết nối")
+        self.pin_bar = c.check("_Pin the connection bar")
         self.pin_bar.set_margin_start(c.INDENT + c.SPACING)
         self.connection_bar.connect(
             "toggled",
@@ -156,10 +156,10 @@ class DisplayTab(Gtk.Box):
     def _on_scale(self, scale) -> None:
         index = int(scale.get_value())
         if index >= _FULLSCREEN_INDEX:
-            self.size_label.set_text("Toàn màn hình")
+            self.size_label.set_text("Full Screen")
         else:
             w, h = _STEPS[index]
-            self.size_label.set_text(f"{w} x {h} điểm ảnh")
+            self.size_label.set_text(f"{w} x {h} pixels")
 
 
 def _nearest_step(width: int, height: int) -> int:

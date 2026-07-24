@@ -37,6 +37,37 @@ window.mstsc combobox entry:focus {
     border-color: #0067c0;      /* accent xanh Windows 11 */
 }
 
+/* Nút mũi tên của combo. Không có rule này nó rơi vào "button" bên dưới và
+ * lĩnh min-width 75px, thành một ô trắng rỗng to bằng nút Save nằm cạnh ô
+ * nhập. Specificity phải cao hơn "window.mstsc button:not(.titlebutton)" nên
+ * dùng combobox + .combo. */
+window.mstsc combobox button.combo {
+    min-width: 24px;
+    min-height: 22px;
+    padding: 0 6px;
+}
+
+/* Combo có ô nhập (Computer): mũi tên dính liền ô nhập thành một khối, chỉ ô
+ * nhập bo góc trái và nút bo góc phải — đúng kiểu combo của Windows. */
+window.mstsc combobox.mstsc-combo-entry entry.combo {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+    border-right-width: 0;
+}
+
+window.mstsc combobox.mstsc-combo-entry button.combo {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+    border: 1px solid #d0d0d0;
+    background-color: #fbfbfb;
+    background-image: none;
+    color: #4a4a4a;
+}
+
+window.mstsc combobox.mstsc-combo-entry button.combo:hover {
+    background-color: #f0f6fc;
+}
+
 /* Nút thường: cao ~23px, bo góc, nền xám nhạt.
  * :not(.titlebutton) — không đụng tới nút thu nhỏ/phóng to/đóng trên thanh tiêu
  * đề, để chúng giữ nguyên kiểu mặc định của hệ điều hành. */
@@ -135,28 +166,64 @@ window.mstsc .dim-label {
     color: #6a6a6a;
 }
 
-/* Thanh kết nối của cửa sổ phiên nhúng (chế độ MSTSC_EMBED): dải xanh đậm ở
- * đỉnh, giống connection bar của mstsc. */
-.mstsc-connection-bar {
+/* -------------------------------------------------------------------------
+ * Thanh kết nối của phiên nhúng (chế độ MSTSC_EMBED) — dải xanh ở đỉnh cửa sổ
+ * phiên, dựng theo connection bar của mstsc: ghim ở trái, tên máy ở giữa, ba
+ * nút cửa sổ ở phải.
+ *
+ * Mọi rule ở đây phải bắt đầu bằng "window.mstsc" cho đủ specificity: các rule
+ * "window.mstsc button:not(.titlebutton)" bên trên nặng hơn ".mstsc-connection-
+ * bar button", nên nếu viết ngắn thì nút trên thanh lại lĩnh nền xám và
+ * min-width 75px của nút thường.
+ * ------------------------------------------------------------------------- */
+window.mstsc .mstsc-connection-bar {
     background-color: #0067c0;
+    background-image: linear-gradient(to bottom, #1a86d9, #0067c0);
+    border-bottom: 1px solid #005ba1;
     color: #ffffff;
 }
 
-.mstsc-connection-bar label {
-    color: #ffffff;
-    font-weight: bold;
+/* Font: lấy đúng bộ chữ và cỡ chữ của phần còn lại trong ứng dụng thay vì để
+ * theme GTK tự quyết — thanh này nằm cạnh màn hình từ xa nên lệch font là thấy
+ * ngay. */
+window.mstsc .mstsc-connection-bar,
+window.mstsc .mstsc-connection-bar label,
+window.mstsc .mstsc-connection-bar button {
+    font-family: "Segoe UI", "Selawik", "Noto Sans", "Cantarell", sans-serif;
+    font-size: 12px;
+    font-weight: normal;
 }
 
-.mstsc-connection-bar button {
+window.mstsc .mstsc-connection-bar label.mstsc-connection-title {
+    color: #ffffff;
+    padding: 0 6px;
+}
+
+window.mstsc .mstsc-connection-bar button:not(.titlebutton) {
     color: #ffffff;
     background-color: transparent;
     background-image: none;
     border: none;
-    min-width: 0;
+    border-radius: 0;
+    box-shadow: none;
+    min-width: 34px;
+    min-height: 24px;
+    padding: 0 4px;
 }
 
-.mstsc-connection-bar button:hover {
-    background-color: #1a78c8;
+window.mstsc .mstsc-connection-bar button:not(.titlebutton):hover {
+    background-color: #2a8ee0;
+    border: none;
+}
+
+window.mstsc .mstsc-connection-bar button:not(.titlebutton):active,
+window.mstsc .mstsc-connection-bar togglebutton:checked {
+    background-color: #005ba1;
+}
+
+/* Nút đóng phiên: hover đỏ như nút X của Windows. */
+window.mstsc .mstsc-connection-bar button.mstsc-close:hover {
+    background-color: #c42b1c;
 }
 
 /* -------------------------------------------------------------------------
@@ -197,6 +264,16 @@ window.mstsc.dark button:not(.titlebutton) {
     background-color: #2d2d2d;
     color: #eaeaea;
     border-color: #3a3a3a;
+}
+
+window.mstsc.dark combobox.mstsc-combo-entry button.combo {
+    background-color: #2d2d2d;
+    border-color: #3a3a3a;
+    color: #eaeaea;
+}
+
+window.mstsc.dark combobox.mstsc-combo-entry button.combo:hover {
+    background-color: #383838;
 }
 
 /* Giữ nút Kết nối xanh accent ở chế độ tối: cần specificity cao hơn

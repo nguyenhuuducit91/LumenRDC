@@ -10,9 +10,9 @@ from .. import common as c
 from ..dialogs import AudioDialog, DevicesDialog
 
 KEYBOARD_CHOICES = [
-    (S.KBD_LOCAL, "Trên máy này"),
-    (S.KBD_REMOTE, "Trên máy từ xa"),
-    (S.KBD_FULLSCREEN_ONLY, "Chỉ khi dùng toàn màn hình"),
+    (S.KBD_LOCAL, "On this computer"),
+    (S.KBD_REMOTE, "On the remote computer"),
+    (S.KBD_FULLSCREEN_ONLY, "Only when using the full screen"),
 ]
 
 
@@ -25,48 +25,49 @@ class LocalResourcesTab(Gtk.Box):
         # ---------------------------------------------------------- Remote audio
         audio = c.vbox()
         audio.pack_start(
-            c.label("Cấu hình phát và ghi âm thanh của phiên từ xa.", wrap=True),
+            c.label("Configure remote audio playback and recording.", wrap=True),
             False,
             False,
             0,
         )
         self.audio_summary = c.dim("")
         audio.pack_start(self.audio_summary, False, False, 0)
-        audio_btn = c.button("Thiết _lập...", self._on_audio)
+        audio_btn = c.button("_Settings...", self._on_audio)
         audio_btn.set_halign(Gtk.Align.START)
         audio.pack_start(audio_btn, False, False, 0)
-        self.pack_start(c.group("Âm thanh từ xa", audio), False, False, 0)
+        self.pack_start(c.group("Remote audio", audio), False, False, 0)
 
         # -------------------------------------------------------------- Keyboard
         kbd = c.vbox()
         self.keyboard = c.combo(KEYBOARD_CHOICES)
         kbd.pack_start(
-            c.field_row("Áp dụng tổ hợp phím _Windows:", self.keyboard), False, False, 0
+            c.field_row("Apply _Windows key combinations:", self.keyboard), False, False, 0
         )
         kbd.pack_start(
-            c.dim("Ví dụ tổ hợp Alt+Tab sẽ do máy nào xử lý."), False, False, 0
+            c.dim("For example, which computer handles Alt+Tab."), False, False, 0
         )
-        self.pack_start(c.group("Bàn phím", kbd), False, False, 0)
+        self.pack_start(c.group("Keyboard", kbd), False, False, 0)
 
         # ------------------------------------------- Local devices and resources
         dev = c.vbox()
         dev.pack_start(
             c.label(
-                "Chọn thiết bị và tài nguyên bạn muốn dùng trong phiên từ xa.",
+                "Choose the devices and resources that you want to use in your "
+                "remote session.",
                 wrap=True,
             ),
             False,
             False,
             0,
         )
-        self.printers = c.check("Máy _in")
+        self.printers = c.check("_Printers")
         self.clipboard = c.check("_Clipboard")
         dev.pack_start(self.printers, False, False, 0)
         dev.pack_start(self.clipboard, False, False, 0)
-        more_btn = c.button("Th_êm...", self._on_devices)
+        more_btn = c.button("_More...", self._on_devices)
         more_btn.set_halign(Gtk.Align.START)
         dev.pack_start(more_btn, False, False, 0)
-        self.pack_start(c.group("Thiết bị và tài nguyên cục bộ", dev), False, False, 0)
+        self.pack_start(c.group("Local devices and resources", dev), False, False, 0)
 
     # --------------------------------------------------------------- nạp / ghi
 
@@ -85,14 +86,14 @@ class LocalResourcesTab(Gtk.Box):
 
     def _refresh_audio_summary(self, st: Settings) -> None:
         play = {
-            S.AUDIO_PLAY_LOCAL: "Phát trên máy này",
-            S.AUDIO_PLAY_REMOTE: "Phát trên máy từ xa",
-            S.AUDIO_PLAY_NONE: "Không phát",
-        }.get(st.audiomode, "Phát trên máy này")
+            S.AUDIO_PLAY_LOCAL: "Play on this computer",
+            S.AUDIO_PLAY_REMOTE: "Play on remote computer",
+            S.AUDIO_PLAY_NONE: "Do not play",
+        }.get(st.audiomode, "Play on this computer")
         record = (
-            "ghi âm từ máy này"
+            "record from this computer"
             if st.audiocapturemode == S.AUDIO_RECORD_LOCAL
-            else "không ghi âm"
+            else "do not record"
         )
         self.audio_summary.set_markup(f"<small>{c.escape(f'{play}, {record}.')}</small>")
 

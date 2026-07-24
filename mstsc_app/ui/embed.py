@@ -17,7 +17,10 @@ from __future__ import annotations
 
 import os
 
-from gi.repository import Gtk
+from gi.repository import Gtk, Pango
+
+# Tên máy dài thì cắt bớt ở cuối chứ không đẩy các nút ra khỏi thanh.
+_ELLIPSIZE_END = Pango.EllipsizeMode.END
 
 
 def wants_embed() -> bool:
@@ -66,6 +69,103 @@ def can_embed() -> bool:
     return wants_embed() and backend_is_x11() and socket_available()
 
 
+class ConnectionBar(Gtk.Box):
+    """Thanh kết nối ở đỉnh cửa sổ phiên, dựng theo mstsc.
+
+    Bố cục của mstsc: nút ghim bên trái, tên máy ở giữa, rồi thu nhỏ / phóng to
+    / đóng bên phải. Nút bấm dùng icon symbolic của theme; nếu theme thiếu icon
+    thì lùi về ký tự để thanh không bị trống chỗ.
+
+    Font và màu do ``style.css`` quy định (lớp ``mstsc-connection-bar``) nên
+    thanh dùng đúng bộ chữ với phần còn lại của ứng dụng.
+    """
+
+    def __init__(
+        self,
+        title: str,
+        *,
+        on_disconnect=None,
+        on_minimize=None,
+        on_toggle_fullscreen=None,
+        pinned: bool = True,
+        on_pin_toggled=None,
+    ):
+        super().__init__(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        self._on_disconnect = on_disconnect
+        self._on_minimize = on_minimize
+        self._on_toggle_fullscreen = on_toggle_fullscreen
+        self._on_pin_toggled = on_pin_toggled
+
+        self.get_style_context().add_class("mstsc-connection-bar")
+
+        self.pin = Gtk.ToggleButton()
+        self.pin.add(_bar_icon("view-pin-symbolic", "\N{PUSHPIN}"))
+        self.pin.set_active(pinned)
+        self.pin.set_relief(Gtk.ReliefStyle.NONE)
+        self.pin.set_tooltip_text("Pin the connection bar")
+        self.pin.connect("toggled", self._on_pin)
+        self.pack_start(self.pin, False, False, 0)
+
+        self.title_label = Gtk.Label(label=title)
+        self.title_label.set_ellipsize(_ELLIPSIZE_END)
+        self.title_label.get_style_context().add_class("mstsc-connection-title")
+        self.pack_start(self.title_label, True, True, 0)
+
+        self._add_button(
+            "window-close-symbolic", "\N{MULTIPLICATION SIGN}", "Close", self._disconnect,
+            style_class="mstsc-close",
+        )
+        self._add_button(
+            "view-fullscreen-symbolic", "\N{WHITE SQUARE}", "Restore", self._toggle_fullscreen
+        )
+        self._add_button(
+            "window-minimize-symbolic", "\N{HORIZONTAL BAR}", "Minimize", self._minimize
+        )
+
+    def _add_button(self, icon_name, fallback, tooltip, handler, *, style_class=None):
+        btn = Gtk.Button()
+        btn.add(_bar_icon(icon_name, fallback))
+        btn.set_relief(Gtk.ReliefStyle.NONE)
+        btn.set_tooltip_text(tooltip)
+        if style_class:
+            btn.get_style_context().add_class(style_class)
+        btn.connect("clicked", lambda *_: handler())
+        # pack_end nên nút thêm trước nằm ngoài cùng bên phải.
+        self.pack_end(btn, False, False, 0)
+        return btn
+
+    def set_title(self, title: str) -> None:
+        self.title_label.set_text(title)
+
+    @property
+    def pinned(self) -> bool:
+        return self.pin.get_active()
+
+    def _on_pin(self, button) -> None:
+        if self._on_pin_toggled is not None:
+            self._on_pin_toggled(button.get_active())
+
+    def _minimize(self) -> None:
+        if self._on_minimize is not None:
+            self._on_minimize()
+
+    def _toggle_fullscreen(self) -> None:
+        if self._on_toggle_fullscreen is not None:
+            self._on_toggle_fullscreen()
+
+    def _disconnect(self) -> None:
+        if self._on_disconnect is not None:
+            self._on_disconnect()
+
+
+def _bar_icon(icon_name: str, fallback: str) -> Gtk.Widget:
+    """Icon symbolic của theme, lùi về một ký tự nếu theme không có."""
+    theme = Gtk.IconTheme.get_default()
+    if theme is not None and theme.has_icon(icon_name):
+        return Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.MENU)
+    return Gtk.Label(label=fallback)
+
+
 class SessionView(Gtk.Box):
     """Khung chứa một phiên nhúng: thanh kết nối + ô cắm cửa sổ FreeRDP.
 
@@ -74,12 +174,25 @@ class SessionView(Gtk.Box):
     :class:`~mstsc_app.session.Session` trong callback ``on_ready``.
     """
 
-    def __init__(self, title: str, *, on_disconnect=None, on_minimize=None):
+    def __init__(
+        self,
+        title: str,
+        *,
+        on_disconnect=None,
+        on_minimize=None,
+        on_toggle_fullscreen=None,
+    ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         self._on_disconnect = on_disconnect
         self._on_minimize = on_minimize
 
-        self.pack_start(self._build_bar(title), False, False, 0)
+        self.bar = ConnectionBar(
+            title,
+            on_disconnect=self._disconnect,
+            on_minimize=self._minimize,
+            on_toggle_fullscreen=on_toggle_fullscreen,
+        )
+        self.pack_start(self.bar, False, False, 0)
 
         self.socket = Gtk.Socket()
         self.socket.set_hexpand(True)
@@ -88,34 +201,6 @@ class SessionView(Gtk.Box):
 
         # FreeRDP đóng cửa sổ con -> phiên kết thúc.
         self.socket.connect("plug-removed", self._on_plug_removed)
-
-    def _build_bar(self, title: str) -> Gtk.Widget:
-        bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        bar.get_style_context().add_class("mstsc-connection-bar")
-        bar.set_margin_start(6)
-        bar.set_margin_end(6)
-        bar.set_margin_top(3)
-        bar.set_margin_bottom(3)
-
-        label = Gtk.Label(label=title)
-        label.set_xalign(0.0)
-        bar.pack_start(label, True, True, 0)
-
-        minimize = Gtk.Button.new_from_icon_name(
-            "window-minimize-symbolic", Gtk.IconSize.MENU
-        )
-        minimize.set_tooltip_text("Thu nhỏ")
-        minimize.set_relief(Gtk.ReliefStyle.NONE)
-        minimize.connect("clicked", lambda *_: self._minimize())
-        bar.pack_end(minimize, False, False, 0)
-
-        close = Gtk.Button.new_from_icon_name("window-close-symbolic", Gtk.IconSize.MENU)
-        close.set_tooltip_text("Ngắt kết nối")
-        close.set_relief(Gtk.ReliefStyle.NONE)
-        close.connect("clicked", lambda *_: self._disconnect())
-        bar.pack_end(close, False, False, 0)
-
-        return bar
 
     @property
     def xid(self) -> int:
@@ -157,12 +242,16 @@ class SessionWindow(Gtk.Window):
 
         c.apply_window_icon(self)
         self.get_style_context().add_class("mstsc")
+        if os.environ.get("MSTSC_DARK"):
+            self.get_style_context().add_class("dark")
         self._on_disconnect = on_disconnect
+        self._fullscreen = False
 
         self.view = SessionView(
             title,
             on_disconnect=lambda _v: self._disconnect(),
             on_minimize=lambda _v: self.iconify(),
+            on_toggle_fullscreen=self._toggle_fullscreen,
         )
         self.add(self.view)
         # Đóng cửa sổ bằng nút của trình quản lý cửa sổ = ngắt phiên. Trả True để
@@ -172,6 +261,14 @@ class SessionWindow(Gtk.Window):
     @property
     def xid(self) -> int:
         return self.view.xid
+
+    def _toggle_fullscreen(self) -> None:
+        """Nút giữa trên thanh kết nối: phóng to / thu về cửa sổ, như mstsc."""
+        self._fullscreen = not self._fullscreen
+        if self._fullscreen:
+            self.fullscreen()
+        else:
+            self.unfullscreen()
 
     def _disconnect(self) -> None:
         if self._on_disconnect is not None:

@@ -1,12 +1,17 @@
 # mstsc cho Linux
 
 Bản dựng lại **Remote Desktop Connection** (`mstsc.exe`) của Windows để chạy trên
-Linux. Giao diện bám sát mstsc trên Windows 11 — hộp thoại nhỏ với ô *Máy tính*
-và *Tên đăng nhập*, bấm **Hiện tuỳ chọn** mở ra năm tab General / Display /
-Local Resources / Experience / Advanced. Việc kết nối do FreeRDP đảm nhiệm.
+Linux. Giao diện bám sát mstsc trên Windows 11 — hộp thoại nhỏ với ô *Computer*
+và *User name*, bấm **Show Options** mở ra năm tab General / Display / Local
+Resources / Experience / Advanced. Chuỗi hiển thị dùng tiếng Anh nguyên văn của
+mstsc. Việc kết nối do FreeRDP đảm nhiệm.
 
 File `.rdp` đọc và ghi đúng định dạng của Microsoft, nên dùng chung được với
 mstsc trên Windows theo cả hai chiều.
+
+Mỗi máy còn được nhớ thành một hồ sơ riêng: chọn lại máy trong ô *Computer* là
+tự điền lại tên đăng nhập, mật khẩu (từ keyring) và toàn bộ thiết lập của lần
+kết nối trước với chính máy đó.
 
 ## Yêu cầu
 
@@ -47,9 +52,15 @@ rồi đặt `PYTHONPATH`.
 ## Cài đặt
 
 ```sh
-./packaging/install.sh              # cài vào ~/.local, không cần sudo
+./packaging/install.sh              # cài vào ~/.local
+./packaging/install.sh --no-deps    # không tự cài FreeRDP, chỉ cảnh báo
 ./packaging/install.sh --uninstall  # gỡ ra
 ```
+
+Bản thân ứng dụng cài vào `~/.local` nên không cần sudo. Riêng khi máy chưa có
+FreeRDP, script gọi `sudo apt install freerdp3-x11` (thử tiếp `freerdp2-x11`,
+`freerdp-x11` nếu bản phát hành đặt tên khác) và có thể hỏi mật khẩu; máy đã có
+sẵn binary FreeRDP thì bước này bỏ qua. Muốn tự cài lấy thì thêm `--no-deps`.
 
 Cài xong thì gõ `mstsc` ở đâu cũng chạy, ứng dụng hiện trong Activities với
 tên *Remote Desktop Connection*, và **nhấn đúp một file `.rdp` sẽ mở bằng ứng
@@ -130,6 +141,7 @@ vẫn chạy, chỉ là không nhớ mật khẩu giữa các lần.
 |---|---|
 | `~/.config/mstsc/known_hosts` | vân tay SHA-256 của các máy chủ đã tin cậy |
 | `~/.config/mstsc/recent` | danh sách máy đã kết nối, tối đa 10 |
+| `~/.config/mstsc/profiles/<máy>.rdp` | hồ sơ theo từng máy: tên đăng nhập và toàn bộ thiết lập |
 | `~/Documents/Default.rdp` | cấu hình của lần kết nối gần nhất |
 | keyring của desktop | mật khẩu, khoá theo `server`/`user`/`domain` |
 
@@ -145,6 +157,7 @@ mstsc_app/
   certs.py      lấy chứng chỉ máy chủ RDP, kho máy đã tin cậy
   session.py    chạy và theo dõi tiến trình FreeRDP
   config.py     thư mục cấu hình, danh sách MRU
+  profiles.py   hồ sơ theo từng máy, chọn máy là tự điền lại
   cli.py        tham số dòng lệnh kiểu mstsc
   ui/
     app.py         Gtk.Application, dựng Settings ban đầu, nạp style.css

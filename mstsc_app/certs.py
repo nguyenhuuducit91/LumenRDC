@@ -67,13 +67,14 @@ class ServerCert:
         out = []
         if self.self_signed:
             out.append(
-                "Chứng chỉ không do một tổ chức phát hành đáng tin cậy cấp."
+                "The certificate is not from a trusted certifying authority."
             )
         if self.expired:
-            out.append("Chứng chỉ đã hết hạn hoặc chưa tới ngày hiệu lực.")
+            out.append("The certificate has expired or is not yet valid.")
         if not self.hostname_matches:
             out.append(
-                "Tên trên chứng chỉ không khớp với tên máy tính bạn đang kết nối."
+                "The name on the certificate does not match the name of the "
+                "computer you are connecting to."
             )
         return out
 
@@ -97,7 +98,7 @@ def _recv_exactly(sock: socket.socket, count: int) -> bytes:
     while len(buf) < count:
         chunk = sock.recv(count - len(buf))
         if not chunk:
-            raise CertError("Máy chủ đóng kết nối khi đang thoả thuận bảo mật.")
+            raise CertError("The server closed the connection while negotiating security.")
         buf += chunk
     return buf
 
@@ -106,23 +107,23 @@ def _read_negotiation_response(sock: socket.socket) -> int:
     """Trả về selectedProtocol; ném CertError nếu máy chủ từ chối TLS."""
     header = _recv_exactly(sock, 4)
     if header[0] != 0x03:
-        raise CertError("Máy chủ không trả lời đúng giao thức RDP.")
+        raise CertError("The server did not answer with the RDP protocol.")
     total = int.from_bytes(header[2:4], "big")
     body = _recv_exactly(sock, max(total - 4, 0))
     # body = X.224 CC (7 byte) + tuỳ chọn RDP_NEG_RSP (8 byte)
     if len(body) < 7 or body[1] != 0xD0:
-        raise CertError("Máy chủ không chấp nhận yêu cầu kết nối.")
+        raise CertError("The server refused the connection request.")
     neg = body[7:]
     if len(neg) < 8:
         # Máy chủ chỉ hỗ trợ Standard RDP Security — không có chứng chỉ TLS.
         return PROTOCOL_RDP
     if neg[0] == TYPE_RDP_NEG_FAILURE:
         raise CertError(
-            "Máy chủ từ chối lớp bảo mật TLS (mã "
+            "The server rejected the TLS security layer (code "
             f"{int.from_bytes(neg[4:8], 'little')})."
         )
     if neg[0] != TYPE_RDP_NEG_RSP:
-        raise CertError("Máy chủ trả lời thoả thuận bảo mật không hợp lệ.")
+        raise CertError("The server sent an invalid security negotiation response.")
     return int.from_bytes(neg[4:8], "little")
 
 
@@ -134,21 +135,38 @@ def _read_negotiation_response(sock: socket.socket) -> int:
 def fetch(host: str, port: int = 3389, timeout: float = DEFAULT_TIMEOUT) -> ServerCert:
     """Bắt tay TLS với máy chủ RDP và trả về chứng chỉ nó xuất trình."""
     if not host:
-        raise CertError("Chưa nhập tên máy tính.")
+        raise CertError("No computer name was entered.")
     try:
         raw = socket.create_connection((host, port), timeout=timeout)
     except socket.gaierror:
-        raise CertError(f"Không phân giải được tên máy: {host}") from None
+        raise CertError(f"The computer name could not be resolved: {host}") from None
     except OSError as exc:
-        raise CertError(f"Không kết nối được tới {host}:{port} ({exc.strerror}).") from None
+        raise CertError(f"Cannot connect to {host}:{port} ({exc.strerror}).") from None
 
     with raw:
         raw.settimeout(timeout)
-        raw.sendall(_connection_request(PROTOCOL_SSL | PROTOCOL_HYBRID))
-        selected = _read_negotiation_response(raw)
+        # Cổng 3389 mở không có nghĩa là đầu bên kia nói RDP: một port-forward
+        # trỏ vào máy đã tắt sẽ nhận TCP rồi reset ngay. Gói lỗi socket thành
+        # CertError để phía gọi nhận đúng một loại lỗi, kèm câu tiếng Anh của
+        # ứng dụng thay vì "[Errno 104] Connection reset by peer".
+        try:
+            raw.sendall(_connection_request(PROTOCOL_SSL | PROTOCOL_HYBRID))
+            selected = _read_negotiation_response(raw)
+        except socket.timeout:
+            raise CertError(
+                f"{host}:{port} did not answer in time. The port may be open "
+                "without an RDP service behind it."
+            ) from None
+        except OSError as exc:
+            raise CertError(
+                f"{host}:{port} accepted the connection but dropped it while "
+                f"negotiating security ({exc.strerror or exc}). Check that "
+                "Remote Desktop is enabled on that computer."
+            ) from None
         if selected == PROTOCOL_RDP:
             raise CertError(
-                "Máy chủ dùng lớp bảo mật RDP cũ, không có chứng chỉ TLS để kiểm tra."
+                "The server uses the legacy RDP security layer, so there is no TLS "
+                "certificate to check."
             )
 
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
@@ -163,14 +181,14 @@ def fetch(host: str, port: int = 3389, timeout: float = DEFAULT_TIMEOUT) -> Serv
         try:
             tls = ctx.wrap_socket(raw, server_hostname=host)
         except ssl.SSLError as exc:
-            raise CertError(f"Bắt tay TLS thất bại: {exc.reason or exc}.") from None
+            raise CertError(f"The TLS handshake failed: {exc.reason or exc}.") from None
         except OSError as exc:
-            raise CertError(f"Bắt tay TLS thất bại: {exc}.") from None
+            raise CertError(f"The TLS handshake failed: {exc}.") from None
         with tls:
             der = tls.getpeercert(binary_form=True)
 
     if not der:
-        raise CertError("Máy chủ không gửi chứng chỉ.")
+        raise CertError("The server did not send a certificate.")
 
     cert = ServerCert(
         host=host,
@@ -208,8 +226,8 @@ def _describe_with_cryptography(cert: ServerCert) -> bool:
 
     cert.subject = common_name(x.subject)
     cert.issuer = common_name(x.issuer)
-    cert.not_before = x.not_valid_before_utc.strftime("%d/%m/%Y")
-    cert.not_after = x.not_valid_after_utc.strftime("%d/%m/%Y")
+    cert.not_before = x.not_valid_before_utc.strftime("%b %d, %Y")
+    cert.not_after = x.not_valid_after_utc.strftime("%b %d, %Y")
     now = datetime.now(timezone.utc)
     cert.expired = not (x.not_valid_before_utc <= now <= x.not_valid_after_utc)
     cert.self_signed = x.issuer == x.subject
@@ -317,7 +335,7 @@ def _write_known_hosts(entries: dict[str, str]) -> None:
     path = known_hosts_path()
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
-        fh.write("# mstsc — vân tay SHA-256 của các máy chủ đã tin cậy\n")
+        fh.write("# mstsc - SHA-256 thumbprints of trusted servers\n")
         for key in sorted(entries):
             fh.write(f"{key} {entries[key]}\n")
     os.replace(tmp, path)

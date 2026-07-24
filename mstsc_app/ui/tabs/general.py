@@ -5,7 +5,6 @@ from __future__ import annotations
 from gi.repository import Gtk
 
 from ... import creds
-from ...config import load_recent
 from ...settings import Settings
 from .. import common as c
 
@@ -21,32 +20,33 @@ class GeneralTab(Gtk.Box):
         # ------------------------------------------------------ Logon settings
         logon = c.vbox()
         logon.pack_start(
-            c.label("Nhập tên của máy tính từ xa.", wrap=True), False, False, 0
+            c.label("Enter the name of the remote computer.", wrap=True), False, False, 0
         )
 
         labels = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
 
-        self.computer = Gtk.ComboBoxText.new_with_entry()
+        self.computer = c.host_combo()
         self.computer.get_child().set_activates_default(True)
-        self.computer.get_child().set_placeholder_text("Ví dụ: computer.fabrikam.com")
-        logon.pack_start(c.field_row("Máy _tính:", self.computer, labels), False, False, 0)
+        self.computer.get_child().set_placeholder_text("Example: computer.fabrikam.com")
+        self.computer.connect("changed", self._on_computer_changed)
+        logon.pack_start(c.field_row("_Computer:", self.computer, labels), False, False, 0)
 
         self.username = Gtk.Entry()
         self.username.set_activates_default(True)
         logon.pack_start(
-            c.field_row("Tên đăng _nhập:", self.username, labels), False, False, 0
+            c.field_row("_User name:", self.username, labels), False, False, 0
         )
 
         self.hint = c.dim(
-            "Bạn sẽ được hỏi thông tin đăng nhập khi kết nối."
+            "You will be asked for credentials when you connect."
         )
         logon.pack_start(self.hint, False, False, 0)
 
-        self.save_creds = c.check("Cho phép _lưu thông tin đăng nhập")
+        self.save_creds = c.check("A_llow me to save credentials")
         logon.pack_start(self.save_creds, False, False, 0)
 
         self.forget_creds = c.button(
-            "_Xoá thông tin đăng nhập đã lưu", self._on_forget_credentials
+            "_Delete saved credentials", self._on_forget_credentials
         )
         self.forget_creds.set_halign(Gtk.Align.START)
         self.forget_creds.set_relief(Gtk.ReliefStyle.NONE)
@@ -54,13 +54,14 @@ class GeneralTab(Gtk.Box):
         self.forget_creds.set_no_show_all(True)
         logon.pack_start(self.forget_creds, False, False, 0)
 
-        self.pack_start(c.group("Thiết lập đăng nhập", logon), False, False, 0)
+        self.pack_start(c.group("Logon settings", logon), False, False, 0)
 
         # ------------------------------------------------- Connection settings
         conn = c.vbox()
         conn.pack_start(
             c.label(
-                "Lưu cấu hình hiện tại ra file .rdp, hoặc mở một kết nối đã lưu.",
+                "Save the current connection settings to an RDP file or open a "
+                "saved connection.",
                 wrap=True,
             ),
             False,
@@ -68,29 +69,31 @@ class GeneralTab(Gtk.Box):
             0,
         )
         buttons = c.hbox()
-        buttons.pack_start(c.button("_Lưu", lambda *_: host.on_save()), False, False, 0)
+        buttons.pack_start(c.button("Sa_ve", lambda *_: host.on_save()), False, False, 0)
         buttons.pack_start(
-            c.button("Lưu _thành...", lambda *_: host.on_save_as()), False, False, 0
+            c.button("Save _As...", lambda *_: host.on_save_as()), False, False, 0
         )
-        buttons.pack_start(c.button("_Mở...", lambda *_: host.on_open()), False, False, 0)
+        buttons.pack_start(
+            c.button("_Open...", lambda *_: host.on_open()), False, False, 0
+        )
         conn.pack_start(buttons, False, False, 0)
 
-        self.pack_start(c.group("Thiết lập kết nối", conn), False, False, 0)
+        self.pack_start(c.group("Connection settings", conn), False, False, 0)
 
     # --------------------------------------------------------------- nạp / ghi
 
     def load(self, st: Settings) -> None:
-        self._fill_recent(st.full_address)
-        self.computer.get_child().set_text(st.full_address)
+        c.fill_host_combo(self.computer, st.full_address)
         self.username.set_text(st.display_username)
         allowed = creds.is_available() and not self.host_window.public
         self.save_creds.set_active(st.save_credentials or self._has_saved(st))
         self.save_creds.set_sensitive(allowed)
         if not allowed:
             self.save_creds.set_tooltip_text(
-                "Chế độ công cộng hoặc máy chưa có keyring: không lưu mật khẩu."
+                "Public mode or no keyring available: passwords are not saved."
                 if creds.is_available()
-                else "Máy chưa có dịch vụ keyring (libsecret) nên không lưu được mật khẩu."
+                else "This computer has no keyring service (libsecret), so "
+                "passwords cannot be saved."
             )
         self._refresh_forget(st)
 
@@ -101,15 +104,15 @@ class GeneralTab(Gtk.Box):
 
     # ------------------------------------------------------------------ nội bộ
 
-    def _fill_recent(self, current: str) -> None:
-        self.computer.remove_all()
-        seen = []
-        for item in load_recent():
-            if item and item not in seen:
-                seen.append(item)
-                self.computer.append_text(item)
-        if current and current not in seen:
-            self.computer.prepend_text(current)
+    def _on_computer_changed(self, combo) -> None:
+        """Chọn máy trong danh sách -> nạp lại hồ sơ đã lưu của máy đó.
+
+        ``get_active() < 0`` nghĩa là người dùng đang gõ tay, lúc đó không đụng
+        vào các tab khác.
+        """
+        if combo.get_active() < 0:
+            return
+        self.host_window.apply_profile(combo.get_child().get_text().strip())
 
     def _has_saved(self, st: Settings) -> bool:
         return not self.host_window.public and creds.has_saved(st)
@@ -122,5 +125,7 @@ class GeneralTab(Gtk.Box):
         self.store(st)
         creds.delete(st)
         st.password = None
+        st.save_credentials = False
+        self.save_creds.set_active(False)
         self._refresh_forget(st)
-        self.host_window.notify("Đã xoá thông tin đăng nhập đã lưu.")
+        self.host_window.notify("Saved credentials were deleted.")
