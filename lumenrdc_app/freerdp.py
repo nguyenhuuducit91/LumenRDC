@@ -12,6 +12,7 @@ import shutil
 import subprocess
 
 from . import settings as S
+from . import WM_CLASS, env
 from .settings import Settings
 
 # Ưu tiên client X11: chỉ nó hỗ trợ /parent-window (chế độ nhúng) và chạy tốt
@@ -38,7 +39,7 @@ class FreeRdpNotFound(RuntimeError):
 
 def find_binary() -> tuple[str, str]:
     """Trả về (đường dẫn, loại client). Ném FreeRdpNotFound nếu không có."""
-    override = os.environ.get("MSTSC_FREERDP")
+    override = env("FREERDP") or None
     if override:
         if os.path.isfile(override) and os.access(override, os.X_OK):
             return override, "x11"
@@ -268,7 +269,7 @@ def build_args(
         a.append(f"/floatbar:sticky:{sticky},default:visible,show:always")
 
     a.append(f"/t:{window_title or default_window_title(st)}")
-    a.append("/wm-class:mstsc")
+    a.append(f"/wm-class:{WM_CLASS}")
 
     # ------------------------------------------------------ tài nguyên nội bộ
     a.append(f"/audio-mode:{AUDIO_MODE_NAME.get(st.audiomode, 'redirect')}")

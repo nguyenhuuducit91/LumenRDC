@@ -18,8 +18,8 @@
 
 /* Toàn bộ cửa sổ ứng dụng: nền xám sáng của hộp thoại Windows 11, font hệ
  * thống 9pt-equivalent (~12px). */
-window.mstsc,
-window.mstsc .background {
+window.lumenrdc,
+window.lumenrdc .background {
     background-color: #f3f3f3;
     color: #1a1a1a;
     font-family: "Segoe UI", "Selawik", "Noto Sans", "Cantarell", sans-serif;
@@ -27,8 +27,8 @@ window.mstsc .background {
 }
 
 /* Ô nhập và combo: nền trắng, viền mảnh, bo góc nhẹ đúng kiểu Win11. */
-window.mstsc entry,
-window.mstsc combobox entry {
+window.lumenrdc entry,
+window.lumenrdc combobox entry {
     background-color: #ffffff;
     color: #1a1a1a;
     border: 1px solid #d0d0d0;
@@ -37,16 +37,16 @@ window.mstsc combobox entry {
     min-height: 22px;
 }
 
-window.mstsc entry:focus,
-window.mstsc combobox entry:focus {
+window.lumenrdc entry:focus,
+window.lumenrdc combobox entry:focus {
     border-color: #0067c0;      /* accent xanh Windows 11 */
 }
 
 /* Nút mũi tên của combo. Không có rule này nó rơi vào "button" bên dưới và
  * lĩnh min-width 75px, thành một ô trắng rỗng to bằng nút Save nằm cạnh ô
- * nhập. Specificity phải cao hơn "window.mstsc button:not(.titlebutton)" nên
+ * nhập. Specificity phải cao hơn "window.lumenrdc button:not(.titlebutton)" nên
  * dùng combobox + .combo. */
-window.mstsc combobox button.combo {
+window.lumenrdc combobox button.combo {
     min-width: 24px;
     min-height: 22px;
     padding: 0 6px;
@@ -54,13 +54,13 @@ window.mstsc combobox button.combo {
 
 /* Combo có ô nhập (Computer): mũi tên dính liền ô nhập thành một khối, chỉ ô
  * nhập bo góc trái và nút bo góc phải — đúng kiểu combo của Windows. */
-window.mstsc combobox.mstsc-combo-entry entry.combo {
+window.lumenrdc combobox.lumen-combo-entry entry.combo {
     border-top-right-radius: 0;
     border-bottom-right-radius: 0;
     border-right-width: 0;
 }
 
-window.mstsc combobox.mstsc-combo-entry button.combo {
+window.lumenrdc combobox.lumen-combo-entry button.combo {
     border-top-left-radius: 0;
     border-bottom-left-radius: 0;
     border: 1px solid #d0d0d0;
@@ -69,14 +69,14 @@ window.mstsc combobox.mstsc-combo-entry button.combo {
     color: #4a4a4a;
 }
 
-window.mstsc combobox.mstsc-combo-entry button.combo:hover {
+window.lumenrdc combobox.lumen-combo-entry button.combo:hover {
     background-color: #f0f6fc;
 }
 
 /* Nút thường: cao ~23px, bo góc, nền xám nhạt.
  * :not(.titlebutton) — không đụng tới nút thu nhỏ/phóng to/đóng trên thanh tiêu
  * đề, để chúng giữ nguyên kiểu mặc định của hệ điều hành. */
-window.mstsc button:not(.titlebutton) {
+window.lumenrdc button:not(.titlebutton) {
     border-radius: 4px;
     padding: 3px 12px;
     min-height: 23px;
@@ -87,87 +87,87 @@ window.mstsc button:not(.titlebutton) {
     color: #1a1a1a;
 }
 
-window.mstsc button:not(.titlebutton):hover {
+window.lumenrdc button:not(.titlebutton):hover {
     background-color: #f0f6fc;
     border-color: #c0dcf0;
 }
 
-window.mstsc button:not(.titlebutton):active {
+window.lumenrdc button:not(.titlebutton):active {
     background-color: #e5f1fb;
 }
 
-window.mstsc button:not(.titlebutton):disabled {
+window.lumenrdc button:not(.titlebutton):disabled {
     color: #a0a0a0;
     background-color: #f5f5f5;
 }
 
 /* Nút Kết nối (suggested-action): nền xanh accent, chữ trắng. */
-window.mstsc button.suggested-action {
+window.lumenrdc button.suggested-action {
     background-color: #0067c0;
     background-image: none;
     border-color: #0067c0;
     color: #ffffff;
 }
 
-window.mstsc button.suggested-action:hover {
+window.lumenrdc button.suggested-action:hover {
     background-color: #0078d4;
     border-color: #0078d4;
 }
 
-window.mstsc button.suggested-action:active {
+window.lumenrdc button.suggested-action:active {
     background-color: #005ba1;
 }
 
 /* Nút toggle "Hiện/Ẩn tuỳ chọn": phẳng, giống một liên kết hơn là nút. */
-window.mstsc togglebutton {
+window.lumenrdc togglebutton {
     border-radius: 4px;
     min-height: 23px;
     padding: 3px 8px;
 }
 
 /* Tiêu đề group-box (Gtk.Frame label): đậm, hơi xanh đậm như Win11. */
-window.mstsc frame > label {
+window.lumenrdc frame > label {
     color: #003a66;
     font-weight: bold;
     margin-bottom: 2px;
 }
 
-window.mstsc frame > border {
+window.lumenrdc frame > border {
     border: 1px solid #e0e0e0;
     border-radius: 6px;
 }
 
 /* Notebook (5 tab): thanh tab liền mạch với nội dung, tab đang chọn nổi lên.
  * Phủ nền cho cả trang nội dung để không lộ nền theme (tránh lệch sáng/tối). */
-window.mstsc notebook,
-window.mstsc notebook > stack {
+window.lumenrdc notebook,
+window.lumenrdc notebook > stack {
     background-color: #f3f3f3;
 }
 
-window.mstsc notebook > header {
+window.lumenrdc notebook > header {
     background-color: #f3f3f3;
 }
 
-window.mstsc notebook > header > tabs > tab {
+window.lumenrdc notebook > header > tabs > tab {
     padding: 4px 12px;
     min-height: 24px;
     background-color: transparent;
     border-radius: 4px 4px 0 0;
 }
 
-window.mstsc notebook > header > tabs > tab:checked {
+window.lumenrdc notebook > header > tabs > tab:checked {
     background-color: #ffffff;
     border: 1px solid #e0e0e0;
     border-bottom-color: #ffffff;
 }
 
 /* Tiêu đề lớn "Remote Desktop / Connection" ở đầu cửa sổ. */
-window.mstsc .mstsc-title {
+window.lumenrdc .lumen-title {
     color: #003a66;
 }
 
 /* Dòng chú thích chữ nhỏ, mờ. */
-window.mstsc .dim-label {
+window.lumenrdc .dim-label {
     color: #6a6a6a;
 }
 
@@ -176,8 +176,8 @@ window.mstsc .dim-label {
  * phiên, dựng theo connection bar của mstsc: ghim ở trái, tên máy ở giữa, ba
  * nút cửa sổ ở phải.
  *
- * Mọi rule ở đây phải bắt đầu bằng "window.mstsc" cho đủ specificity: các rule
- * "window.mstsc button:not(.titlebutton)" bên trên nặng hơn ".mstsc-connection-
+ * Mọi rule ở đây phải bắt đầu bằng "window.lumenrdc" cho đủ specificity: các rule
+ * "window.lumenrdc button:not(.titlebutton)" bên trên nặng hơn ".lumen-connection-
  * bar button", nên nếu viết ngắn thì nút trên thanh lại lĩnh nền xám và
  * min-width 75px của nút thường.
  * ------------------------------------------------------------------------- */
@@ -185,8 +185,8 @@ window.mstsc .dim-label {
  * cửa sổ X11 của FreeRDP luôn vẽ đè widget GTK cùng toplevel, nên thanh nằm
  * chung sẽ bị phủ và mất luôn khả năng bấm. Nền cửa sổ đó phải trong suốt để
  * hai góc bo tròn không lộ ra nền xám. */
-window.mstsc.mstsc-connection-window,
-window.mstsc.mstsc-connection-window decoration {
+window.lumenrdc.lumen-connection-window,
+window.lumenrdc.lumen-connection-window decoration {
     background-color: transparent;
     background-image: none;
     box-shadow: none;
@@ -194,7 +194,7 @@ window.mstsc.mstsc-connection-window decoration {
 
 /* Bản thân thanh: dải ngắn nằm giữa, bo tròn hai góc dưới — hình dáng của
  * connection bar trong mstsc. */
-window.mstsc .mstsc-connection-bar {
+window.lumenrdc .lumen-connection-bar {
     background-color: #0067c0;
     background-image: linear-gradient(to bottom, #2a8ee0, #0067c0);
     border: 1px solid #00437e;
@@ -208,25 +208,25 @@ window.mstsc .mstsc-connection-bar {
 /* Font: lấy đúng bộ chữ và cỡ chữ của phần còn lại trong ứng dụng thay vì để
  * theme GTK tự quyết — thanh này nằm cạnh màn hình từ xa nên lệch font là thấy
  * ngay. */
-window.mstsc .mstsc-connection-bar,
-window.mstsc .mstsc-connection-bar label,
-window.mstsc .mstsc-connection-bar button {
+window.lumenrdc .lumen-connection-bar,
+window.lumenrdc .lumen-connection-bar label,
+window.lumenrdc .lumen-connection-bar button {
     font-family: "Segoe UI", "Selawik", "Noto Sans", "Cantarell", sans-serif;
     font-size: 12px;
     font-weight: normal;
 }
 
-window.mstsc .mstsc-connection-bar label.mstsc-connection-title {
+window.lumenrdc .lumen-connection-bar label.lumen-connection-title {
     color: #ffffff;
     padding: 0 10px;
 }
 
 /* Nút bấm trên thanh cũng bo góc dưới cho khớp mép dải. */
-window.mstsc .mstsc-connection-bar button.mstsc-close {
+window.lumenrdc .lumen-connection-bar button.lumen-close {
     border-bottom-right-radius: 6px;
 }
 
-window.mstsc .mstsc-connection-bar button:not(.titlebutton) {
+window.lumenrdc .lumen-connection-bar button:not(.titlebutton) {
     color: #ffffff;
     background-color: transparent;
     background-image: none;
@@ -238,18 +238,18 @@ window.mstsc .mstsc-connection-bar button:not(.titlebutton) {
     padding: 0 4px;
 }
 
-window.mstsc .mstsc-connection-bar button:not(.titlebutton):hover {
+window.lumenrdc .lumen-connection-bar button:not(.titlebutton):hover {
     background-color: #2a8ee0;
     border: none;
 }
 
-window.mstsc .mstsc-connection-bar button:not(.titlebutton):active,
-window.mstsc .mstsc-connection-bar togglebutton:checked {
+window.lumenrdc .lumen-connection-bar button:not(.titlebutton):active,
+window.lumenrdc .lumen-connection-bar togglebutton:checked {
     background-color: #005ba1;
 }
 
 /* Nút đóng phiên: hover đỏ như nút X của Windows. */
-window.mstsc .mstsc-connection-bar button.mstsc-close:hover {
+window.lumenrdc .lumen-connection-bar button.lumen-close:hover {
     background-color: #c42b1c;
 }
 
@@ -260,45 +260,45 @@ window.mstsc .mstsc-connection-bar button.mstsc-close:hover {
  * GTK3 CSS không có text-transform/letter-spacing, phần chữ đã lo bằng Pango
  * markup bên tabs/about.py; ở đây chỉ còn màu nền, bo góc và khoảng đệm.
  * ------------------------------------------------------------------------- */
-window.mstsc .mstsc-about-hero {
+window.lumenrdc .lumen-about-hero {
     background-image: linear-gradient(135deg, #5b93f6 0%, #2f6fdb 55%, #2357b6 100%);
     border-radius: 16px;
 }
 
 /* Chữ trong dải đầu luôn trắng, kể cả ở biến thể tối. */
-window.mstsc .mstsc-about-hero label {
+window.lumenrdc .lumen-about-hero label {
     color: #ffffff;
 }
 
-window.mstsc .mstsc-about-logo {
+window.lumenrdc .lumen-about-logo {
     background-color: #ffffff;
     border-radius: 14px;
     padding: 8px;
 }
 
 /* Chip phiên bản: nền trắng mờ trên nền gradient. */
-window.mstsc .mstsc-about-ver {
+window.lumenrdc .lumen-about-ver {
     background-color: alpha(#ffffff, 0.22);
     border-radius: 999px;
     padding: 2px 11px;
 }
 
 /* Tiêu đề nhỏ trên mỗi khối. */
-window.mstsc .mstsc-about-h3 {
+window.lumenrdc .lumen-about-h3 {
     color: #5a5a5a;
     padding: 0 2px;
 }
 
 /* Thẻ chứa các dòng liên hệ. */
-window.mstsc .mstsc-about-card {
+window.lumenrdc .lumen-about-card {
     background-color: #ffffff;
     border: 1px solid #e3e3e3;
     border-radius: 12px;
 }
 
 /* Dòng liên hệ: phẳng, chỉ sáng lên khi rê chuột. */
-window.mstsc button.mstsc-about-row:not(.titlebutton),
-window.mstsc .mstsc-about-row {
+window.lumenrdc button.lumen-about-row:not(.titlebutton),
+window.lumenrdc .lumen-about-row {
     background-color: transparent;
     background-image: none;
     border: none;
@@ -307,36 +307,36 @@ window.mstsc .mstsc-about-row {
     padding: 8px 10px;
 }
 
-window.mstsc button.mstsc-about-row:not(.titlebutton):hover {
+window.lumenrdc button.lumen-about-row:not(.titlebutton):hover {
     background-color: #e8f1fd;
 }
 
-window.mstsc .mstsc-about-link {
+window.lumenrdc .lumen-about-link {
     color: #0067c0;
 }
 
-window.mstsc .mstsc-about-donate {
+window.lumenrdc .lumen-about-donate {
     background-color: #fff7ee;
     border: 1px solid #ffe4c6;
     border-radius: 16px;
 }
 
-window.mstsc .mstsc-about-donate-head {
+window.lumenrdc .lumen-about-donate-head {
     color: #e0651b;
 }
 
-window.mstsc .mstsc-about-donate label {
+window.lumenrdc .lumen-about-donate label {
     color: #7a6a55;
 }
 
-window.mstsc .mstsc-about-qr {
+window.lumenrdc .lumen-about-qr {
     background-color: #ffffff;
     border: 1px solid #eeeeee;
     border-radius: 12px;
     padding: 7px;
 }
 
-window.mstsc .mstsc-about-qr-cap {
+window.lumenrdc .lumen-about-qr-cap {
     color: #b07a3a;
 }
 

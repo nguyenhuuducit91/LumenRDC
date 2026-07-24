@@ -1,5 +1,5 @@
 #!/bin/sh
-# Cài mstsc vào thư mục của người dùng — không đụng /usr. Chỉ cần sudo khi
+# Cài LumenRDC vào thư mục của người dùng — không đụng /usr. Chỉ cần sudo khi
 # phải cài FreeRDP hộ.
 #
 #   ./packaging/install.sh              cài vào ~/.local
@@ -14,21 +14,28 @@
 # Có sẵn rồi thì bỏ qua, không cài lại.
 #
 # Cài những gì:
-#   <prefix>/bin/mstsc                                  launcher
-#   <data>/mstsc/mstsc_app/                             mã nguồn
-#   <data>/applications/com.vietis.mstsc.desktop        mục trong menu
+#   <prefix>/bin/lumenrdc                               launcher
+#   <prefix>/bin/mstsc                                  symlink, cho quen tay
+#   <data>/lumenrdc/lumenrdc_app/                       mã nguồn
+#   <data>/applications/io.github.nguyenhuuducit91.LumenRDC.desktop     mục trong menu
 #   <data>/icons/hicolor/scalable/apps/…                biểu tượng ứng dụng
 #   <data>/icons/hicolor/scalable/mimetypes/…           biểu tượng file .rdp
-#   <data>/mime/packages/com.vietis.mstsc.xml           kiểu MIME application/x-rdp
-#   ~/.bashrc, ~/.zshrc                                 alias mstsc → launcher
+#   <data>/mime/packages/io.github.nguyenhuuducit91.LumenRDC.xml        kiểu MIME application/x-rdp
+#   ~/.bashrc, ~/.zshrc                                 alias lumenrdc → launcher
 
 set -eu
 
-APP_ID="com.vietis.mstsc"
+APP_ID="io.github.nguyenhuuducit91.LumenRDC"
 MIME_TYPE="application/x-rdp"
-ALIAS_NAME="mstsc"
-ALIAS_BEGIN="# >>> mstsc alias >>>"
-ALIAS_END="# <<< mstsc alias <<<"
+ALIAS_NAME="lumenrdc"
+# Lệnh phụ: mstsc là tên chương trình tương ứng trên Windows, giữ lại cho
+# người quen tay. Chỉ là symlink trỏ về launcher chính.
+COMPAT_NAME="mstsc"
+ALIAS_BEGIN="# >>> LumenRDC alias >>>"
+ALIAS_END="# <<< LumenRDC alias <<<"
+# Dấu của bản 0.x, để lúc gỡ còn dọn được khối alias cũ.
+OLD_ALIAS_BEGIN="# >>> mstsc alias >>>"
+OLD_ALIAS_END="# <<< mstsc alias <<<"
 
 src=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
@@ -66,8 +73,9 @@ else
     datadir=${XDG_DATA_HOME:-$HOME/.local/share}
 fi
 
-pkgdir=$datadir/mstsc
-launcher=$bindir/mstsc
+pkgdir=$datadir/lumenrdc
+launcher=$bindir/lumenrdc
+compat=$bindir/$COMPAT_NAME
 desktop=$datadir/applications/$APP_ID.desktop
 appicon=$datadir/icons/hicolor/scalable/apps/$APP_ID.svg
 mimeicon=$datadir/icons/hicolor/scalable/mimetypes/application-x-rdp.svg
@@ -102,18 +110,24 @@ rc_files() {
     done
 }
 
-# Xoá khối cũ (nếu có) khỏi $1, ghi phần còn lại ra stdout.
+# Xoá khối alias (nếu có) khỏi $1, ghi phần còn lại ra stdout. Nhận cả dấu của
+# bản 0.x để nâng cấp không để lại alias mồ côi trỏ vào launcher đã xoá.
 strip_alias_block() {
-    awk -v b="$ALIAS_BEGIN" -v e="$ALIAS_END" '
-        $0 == b { skip = 1; next }
-        $0 == e { skip = 0; next }
+    awk -v b="$ALIAS_BEGIN" -v e="$ALIAS_END" \
+        -v ob="$OLD_ALIAS_BEGIN" -v oe="$OLD_ALIAS_END" '
+        $0 == b || $0 == ob { skip = 1; next }
+        $0 == e || $0 == oe { skip = 0; next }
         !skip
     ' "$1"
 }
 
+has_alias_block() {
+    grep -Fqx "$ALIAS_BEGIN" "$1" || grep -Fqx "$OLD_ALIAS_BEGIN" "$1"
+}
+
 remove_alias() {
     for rc in $(rc_files); do
-        grep -Fqx "$ALIAS_BEGIN" "$rc" || continue
+        has_alias_block "$rc" || continue
         tmp=$(mktemp)
         strip_alias_block "$rc" > "$tmp"
         cat "$tmp" > "$rc"
@@ -127,7 +141,7 @@ add_alias() {
     for rc in $(rc_files); do
         found=1
         tmp=$(mktemp)
-        if grep -Fqx "$ALIAS_BEGIN" "$rc"; then
+        if has_alias_block "$rc"; then
             strip_alias_block "$rc" > "$tmp"
         else
             cat "$rc" > "$tmp"
@@ -148,8 +162,12 @@ add_alias() {
 # Gỡ cài đặt
 # --------------------------------------------------------------------------
 if [ "$action" = "uninstall" ]; then
-    rm -rf "$pkgdir"
-    rm -f "$launcher" "$desktop" "$appicon" "$mimeicon" "$mimexml"
+    rm -rf "$pkgdir" "$datadir/mstsc"
+    rm -f "$launcher" "$compat" "$desktop" "$appicon" "$mimeicon" "$mimexml"
+    # Dọn nốt dấu vết bản 0.x (tên cũ là mstsc) nếu còn.
+    rm -f "$datadir/applications/com.vietis.mstsc.desktop" \
+          "$datadir/icons/hicolor/scalable/apps/com.vietis.mstsc.svg" \
+          "$datadir/mime/packages/com.vietis.mstsc.xml"
     remove_alias
 
     # Bỏ dòng "mở .rdp bằng ứng dụng này" nếu chính ta đã ghi vào.
@@ -162,9 +180,9 @@ if [ "$action" = "uninstall" ]; then
     fi
 
     refresh_databases
-    echo "Đã gỡ mstsc. File .rdp trở lại kiểu MIME cũ của hệ thống."
+    echo "Đã gỡ LumenRDC. File .rdp trở lại kiểu MIME cũ của hệ thống."
     echo "Alias $ALIAS_NAME chỉ mất hẳn ở shell mới, hoặc gõ: unalias $ALIAS_NAME"
-    echo "Cấu hình vẫn còn ở ~/.config/mstsc và mật khẩu vẫn nằm trong keyring;"
+    echo "Cấu hình vẫn còn ở ~/.config/lumenrdc và mật khẩu vẫn nằm trong keyring;"
     echo "muốn sạch hẳn thì xoá thủ công."
     exit 0
 fi
@@ -175,7 +193,7 @@ fi
 warnings=0
 warn() { echo "  ! $*" >&2; warnings=$((warnings + 1)); }
 
-python=${MSTSC_PYTHON:-python3}
+python=${LUMENRDC_PYTHON:-${MSTSC_PYTHON:-python3}}
 if ! command -v "$python" >/dev/null 2>&1; then
     warn "Không có $python. Cài: sudo apt install python3"
 elif ! "$python" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)'; then
@@ -329,11 +347,13 @@ mkdir -p "$bindir" "$pkgdir" \
          "$datadir/icons/hicolor/scalable/mimetypes" \
          "$datadir/mime/packages"
 
-rm -rf "$pkgdir/mstsc_app"
-cp -R "$src/mstsc_app" "$pkgdir/mstsc_app"
-find "$pkgdir/mstsc_app" -name __pycache__ -type d -prune -exec rm -rf {} +
+rm -rf "$pkgdir/lumenrdc_app"
+cp -R "$src/lumenrdc_app" "$pkgdir/lumenrdc_app"
+find "$pkgdir/lumenrdc_app" -name __pycache__ -type d -prune -exec rm -rf {} +
 
-install -m 755 "$src/mstsc" "$launcher"
+install -m 755 "$src/lumenrdc" "$launcher"
+# Lệnh phụ mstsc: symlink chứ không chép, để hai cái không bao giờ lệch bản.
+ln -sf "$launcher" "$compat"
 
 # Ghi đường dẫn tuyệt đối vào Exec: phiên desktop không phải lúc nào cũng có
 # ~/.local/bin trong PATH, mà .desktop hỏng thì chỉ hiện "không mở được".
@@ -361,12 +381,13 @@ fi
 
 # --------------------------------------------------------------------------
 echo
-echo "Đã cài mstsc:"
+echo "Đã cài LumenRDC:"
 echo "  lệnh          $launcher"
+echo "  lệnh phụ      $compat  (tên quen của Windows)"
 if [ "$alias_rc" = 1 ]; then
     echo "  alias         $ALIAS_NAME  (~/.bashrc, ~/.zshrc)"
 fi
-echo "  mã nguồn      $pkgdir/mstsc_app"
+echo "  mã nguồn      $pkgdir/lumenrdc_app"
 echo "  menu          $desktop"
 echo "  kiểu MIME     $MIME_TYPE  (*.rdp)"
 echo

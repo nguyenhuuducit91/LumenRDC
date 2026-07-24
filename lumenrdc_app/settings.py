@@ -1,6 +1,6 @@
 """Model cấu hình kết nối, ánh xạ 1-1 với các khoá trong file .rdp.
 
-Nguồn sự thật là một :class:`~mstsc_app.rdpfile.RdpFile` bên trong, nên mọi
+Nguồn sự thật là một :class:`~lumenrdc_app.rdpfile.RdpFile` bên trong, nên mọi
 khoá lạ do mstsc/Windows sinh ra đều được giữ nguyên khi Save As.
 Các property dưới đây chỉ là lớp truy cập có kiểu cho phần UI dùng.
 """

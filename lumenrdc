@@ -1,16 +1,20 @@
 #!/bin/sh
-# mstsc — Remote Desktop Connection
+# LumenRDC — Remote Desktop Connection
 #
 # Chạy được ở cả hai chỗ mà không cần sửa gì:
-#   - ngay trong thư mục mã nguồn  (./mstsc)
-#   - sau khi cài bằng install.sh  (~/.local/bin/mstsc, gói nằm ở
-#     ~/.local/share/mstsc/mstsc_app)
+#   - ngay trong thư mục mã nguồn  (./lumenrdc)
+#   - sau khi cài                  (bin/lumenrdc, gói nằm ở
+#     <prefix>/share/lumenrdc/lumenrdc_app)
+#
+# Gọi qua tên phụ "mstsc" (symlink) cũng ra đúng đây — vòng lặp dò bên dưới đi
+# theo symlink trước khi tìm gói.
 #
 # Đặt PYTHONPATH thay vì cài vào site-packages để gỡ ra chỉ cần xoá thư mục.
 #
 # Gọi từ terminal thì tự tách ra chạy nền, giống Windows + R: trả lại dấu nhắc
 # ngay, đóng terminal cũng không kéo theo ứng dụng. Đặt MSTSC_NO_DETACH=1 để
-# giữ ở tiền cảnh (tiện khi cần xem log hay chạy trong script).
+# giữ ở tiền cảnh (tiện khi cần xem log hay chạy trong script). Tên biến cũ
+# MSTSC_NO_DETACH vẫn còn tác dụng.
 
 set -eu
 
@@ -18,7 +22,8 @@ set -eu
 # không phải tty, chạy tiền cảnh như cũ để GNOME còn theo dõi được lúc khởi
 # động (StartupNotify trong file .desktop).
 detach=0
-if [ -t 1 ] && [ -z "${MSTSC_NO_DETACH:-}" ] && command -v setsid >/dev/null 2>&1; then
+no_detach=${LUMENRDC_NO_DETACH:-${MSTSC_NO_DETACH:-}}
+if [ -t 1 ] && [ -z "$no_detach" ] && command -v setsid >/dev/null 2>&1; then
     detach=1
 fi
 
@@ -40,7 +45,8 @@ run() {
     exec "$@"
 }
 
-# ~/.local/bin/mstsc có thể là symlink; đi theo cho tới file thật để tìm đúng
+# Lệnh gọi có thể là symlink (bin/mstsc, hoặc do người dùng tự tạo); đi theo
+# cho tới file thật để tìm đúng
 # thư mục chứa gói.
 self=$0
 while [ -L "$self" ]; do
@@ -52,14 +58,14 @@ while [ -L "$self" ]; do
 done
 here=$(CDPATH= cd -- "$(dirname -- "$self")" && pwd)
 
-for root in "$here" "$here/../share/mstsc" "$here/../lib/mstsc"; do
-    if [ -f "$root/mstsc_app/__main__.py" ]; then
+for root in "$here" "$here/../share/lumenrdc" "$here/../lib/lumenrdc"; do
+    if [ -f "$root/lumenrdc_app/__main__.py" ]; then
         root=$(CDPATH= cd -- "$root" && pwd)
         PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}"
         export PYTHONPATH
-        run "${MSTSC_PYTHON:-python3}" -m mstsc_app "$@"
+        run "${LUMENRDC_PYTHON:-${MSTSC_PYTHON:-python3}}" -m lumenrdc_app "$@"
     fi
 done
 
-echo "mstsc: không tìm thấy gói mstsc_app (đã tìm quanh $here)." >&2
+echo "lumenrdc: không tìm thấy gói lumenrdc_app (đã tìm quanh $here)." >&2
 exit 1

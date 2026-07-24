@@ -1,24 +1,24 @@
 <div align="center">
 
-<img src="docs/img/icon.png" alt="mstsc for Linux" width="96" />
+<img src="docs/img/icon.png" alt="LumenRDC" width="96" />
 
-# mstsc for Linux
+# LumenRDC
 
-### The Remote Desktop Connection dialog Windows users already know — on Linux.
+### A remote desktop client for Linux that gets out of your way.
 
-A faithful rebuild of **`mstsc.exe`** (Remote Desktop Connection) for GTK: the small
-connect dialog, **Show Options** with the five tabs, the credential and certificate
-prompts, and `.rdp` files that round-trip with Windows. FreeRDP does the protocol; this
-is everything else.
+Type a computer name and press **Connect**; open **Show Options** when you need the five
+tabs of settings. `.rdp` files are read and written in the standard format, passwords live
+in your desktop keyring, and FreeRDP does the protocol work.
 
 ![Platform](https://img.shields.io/badge/platform-Linux%20(GTK%203)-4c8fd0)
 ![Engine](https://img.shields.io/badge/engine-FreeRDP%202%20%7C%203-success)
+![Version](https://img.shields.io/badge/version-1.0.0-blue)
 ![Package](https://img.shields.io/badge/package-.deb-orange)
-![Tests](https://img.shields.io/badge/tests-149%20passing-success)
+![Tests](https://img.shields.io/badge/tests-172%20passing-success)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Made in Vietnam](https://img.shields.io/badge/made%20in-Vietnam%20%F0%9F%87%BB%F0%9F%87%B3-red)
 
-<img src="docs/img/01-connect.png" alt="mstsc for Linux — the connect dialog" width="560" />
+<img src="docs/img/01-connect.png" alt="LumenRDC — the connect dialog" width="560" />
 
 </div>
 
@@ -26,14 +26,14 @@ is everything else.
 
 ## ✨ What you get
 
-- 🪟 **The mstsc dialog, not an approximation** — collapsed it is *Computer*, *User name*
-  and **Connect**; **Show Options** opens General / Display / Local Resources /
-  Experience / Advanced with Microsoft's own wording, spacing and mnemonics.
+- 🪟 **Small when you want it, complete when you need it** — collapsed it is *Computer*,
+  *User name* and **Connect**; **Show Options** opens General / Display / Local
+  Resources / Experience / Advanced, every setting reachable by keyboard.
 - 📄 **`.rdp` files that survive the round trip** — read UTF‑16LE, UTF‑16BE and UTF‑8
-  with or without a BOM; written back as **UTF‑16LE + BOM, CRLF**, keys in the order
-  mstsc emits them. **Every unrecognised key is preserved**, so opening a file Windows
-  wrote, changing one thing and saving does not lose the rest. The `password 51` DPAPI
-  blob is carried through untouched.
+  with or without a BOM; written back as **UTF‑16LE + BOM, CRLF**, keys in the
+  conventional order. **Every unrecognised key is preserved**, so opening a file another
+  client wrote, changing one thing and saving does not lose the rest. The `password 51`
+  DPAPI blob is carried through untouched.
 - 🗂️ **A profile per computer** — pick a machine from the *Computer* list and the user
   name, the password (from the keyring) and **every setting** you used last time come
   back. Machines with saved settings are shown in bold; right-click one to export it to
@@ -45,27 +45,26 @@ is everything else.
   prove it.
 - 🛡️ **The certificate is checked before your password is sent** — the app opens the RDP
   port itself, asks for the TLS security layer (MS‑RDPBCGR §1.3.1.1) and inspects the
-  certificate. Self-signed, expired, or a name that does not match raises the mstsc
-  warning dialog *first*, with **Don't ask me again for connections to this computer**.
+  certificate. Self-signed, expired, or a name that does not match raises the warning
+  dialog *first*, with **Don't ask me again for connections to this computer**.
   The SHA‑256 thumbprint you were shown is then pinned with `/cert:fingerprint`.
 - 🖥️ **A connection bar drawn by the app** — pin, computer name, minimise, full screen
   and close, in the app's own font and colours, floating above the session like the
   real one.
 - 🧩 **Embedded sessions** — the session lives inside the app's own window through
   FreeRDP's `/parent-window`, on X11 or on Wayland through XWayland. Turn it off with
-  `MSTSC_EMBED=0`.
+  `LUMENRDC_EMBED=0`.
 - 🖥️🖥️ **Multi-monitor** — *Use all my monitors* spans the session across every screen.
 - 🎛️ **The settings actually reach FreeRDP** — resolution, colour depth, display scaling,
-  connection speed with mstsc's own effect presets, audio playback and recording,
+  connection speed with per-speed effect presets, audio playback and recording,
   keyboard hook, printers, clipboard, smart cards, COM ports, drive redirection,
   RD Gateway, Network Level Authentication, admin session, auto-reconnect.
-- 🐧 **Desktop integration** — appears in Activities as *Remote Desktop Connection*, and
+- 🐧 **Desktop integration** — appears in Activities as *LumenRDC*, and
   **double-clicking a `.rdp` file opens it** through the `application/x-rdp` MIME type.
-- ⌨️ **mstsc's command line** — `/v:` `/f` `/w:` `/h:` `/span` `/multimon` `/admin`
-  `/prompt` `/public` `/edit`, slashes and all.
-- ☀️ **The Windows 11 light palette, always** — mstsc has no dark mode and neither does
-  this. A dark GTK theme is overridden for this process only, so the app never comes out
-  half dark and half light.
+- ⌨️ **A command line you can script** — `/v:` `/f` `/w:` `/h:` `/span` `/multimon`
+  `/admin` `/prompt` `/public` `/edit`, slashes and all.
+- ☀️ **One palette, always light** — a dark GTK theme is overridden for this process
+  only, so the app never comes out half dark and half light.
 
 > Nothing is sent anywhere. The app talks to your RDP server and to your keyring.
 
@@ -73,43 +72,68 @@ is everything else.
 
 ## 📦 Install
 
-### Option A — the `.deb` package (recommended)
+### Option A — download the `.deb` (no git, no build)
 
-Build the package from the source tree and let `apt` pull in FreeRDP, GTK and the rest:
+**[⬇️ Download LumenRDC 1.0.0 (.deb)](https://github.com/nguyenhuuducit91/LumenRDC/releases/latest)**
+
+Or from a terminal — two lines, nothing else needed:
+
+```bash
+wget https://github.com/nguyenhuuducit91/LumenRDC/releases/download/v1.0.0/lumenrdc_1.0.0.deb
+sudo apt install ./lumenrdc_1.0.0.deb
+```
+
+`apt` pulls in FreeRDP, GTK and the rest by itself. Then run `lumenrdc`, or find
+**LumenRDC** in Activities. The command `mstsc` is installed as an alias for anyone whose
+fingers already type that.
+
+> Use `apt install ./file.deb` — with the `./`. Without it apt looks for a *package named*
+> `lumenrdc_1.0.0.deb` in the archives and fails. `dpkg -i` also works but does not
+> install dependencies; if you used it, run `sudo apt install -f` afterwards.
+
+**Verify what you downloaded** (optional):
+
+```bash
+wget https://github.com/nguyenhuuducit91/LumenRDC/releases/download/v1.0.0/lumenrdc_1.0.0.deb.sha256
+sha256sum -c lumenrdc_1.0.0.deb.sha256      # -> lumenrdc_1.0.0.deb: OK
+```
+
+| | |
+| --- | --- |
+| Works on | Ubuntu 22.04 or newer, Debian 12 or newer, and derivatives (Mint, Pop!\_OS, Zorin) |
+| Architecture | any — the package is `Architecture: all`, no compiled code |
+| Where it installs | `/usr/bin/lumenrdc` (+ `mstsc` symlink), `/usr/share/lumenrdc/` |
+| Dependencies | `python3 (>= 3.10)`, `python3-gi`, `gir1.2-gtk-3.0`, `freerdp3-x11 \| freerdp2-x11 \| freerdp-x11` — apt installs them for you |
+| Recommended | `gir1.2-secret-1` + `libsecret-tools` (keyring), `python3-cryptography` (certificate details), `x11-utils` (connection bar over a multi-monitor session) — apt installs these too |
+| Menu, icons, MIME type | registered by the package's dpkg triggers |
+| Update | download the newer `.deb` and `apt install ./…` over it |
+| Uninstall | `sudo apt remove lumenrdc` |
+
+Your settings live in `~/.config/lumenrdc` and your passwords in the desktop keyring;
+neither is touched by installing, updating or removing the package.
+
+### Option B — build the `.deb` from source
 
 ```bash
 git clone https://github.com/nguyenhuuducit91/LumenRDC.git
 cd LumenRDC
-./packaging/build-deb.sh          # -> dist/mstsc_0.1.0-1_all.deb
-sudo apt install ./dist/mstsc_0.1.0-1_all.deb
+./packaging/build-deb.sh          # -> dist/lumenrdc_1.0.0.deb
+sudo apt install ./dist/lumenrdc_1.0.0.deb
 ```
 
-Or build and install in one step:
+Or build and install in one step: `./packaging/build-deb.sh --install`.
 
-```bash
-./packaging/build-deb.sh --install
-```
+Useful flags: `--output DIR` to put the `.deb` somewhere else, `--revision N` to add a Debian
+package revision. Building needs only `dpkg-deb` — no debhelper, no compilation. Publishing
+a build for other people is written up in [docs/release.md](docs/release.md).
 
-Then run `mstsc`, or find **Remote Desktop Connection** in Activities.
-
-| | |
-| --- | --- |
-| Where it installs | `/usr/bin/mstsc`, `/usr/share/mstsc/` |
-| Dependencies | `python3 (>= 3.10)`, `python3-gi`, `gir1.2-gtk-3.0`, `freerdp3-x11 \| freerdp2-x11 \| freerdp-x11` — apt installs them for you |
-| Recommended | `gir1.2-secret-1` + `libsecret-tools` (keyring), `python3-cryptography` (certificate details), `x11-utils` (connection bar over a multi-monitor session) — apt installs these too |
-| Menu, icons, MIME type | registered by the package's dpkg triggers |
-| Uninstall | `sudo apt remove mstsc` |
-
-Useful flags: `--output DIR` to put the `.deb` somewhere else, `--revision N` to bump the
-package revision. Building needs only `dpkg-deb` — no debhelper, no compilation; the
-package is `Architecture: all`.
-
-### Option B — into your home directory, no root
+### Option C — into your home directory, no root
 
 ```bash
 ./packaging/install.sh              # installs into ~/.local
 ./packaging/install.sh --no-deps    # don't offer to install FreeRDP
 ./packaging/install.sh --no-alias   # don't touch ~/.bashrc or ~/.zshrc
+./packaging/install.sh --no-fonts   # don't offer to install the Selawik font
 ./packaging/install.sh --uninstall  # put everything back
 ```
 
@@ -118,20 +142,20 @@ found, the script runs `sudo apt install freerdp3-x11` (falling back to `freerdp
 or `freerdp-x11` depending on your release) and may ask for your password. Already have
 it? That step is skipped.
 
-### Option C — straight from the source tree
+### Option D — straight from the source tree
 
 ```bash
-./mstsc                       # no installation at all
-./mstsc connection.rdp        # open a file and connect
-./mstsc /v:pc.fabrikam.com    # connect to a machine
-./mstsc /edit connection.rdp  # open for editing without connecting
+./lumenrdc                       # no installation at all
+./lumenrdc connection.rdp        # open a file and connect
+./lumenrdc /v:pc.fabrikam.com    # connect to a machine
+./lumenrdc /edit connection.rdp  # open for editing without connecting
 ```
 
 ---
 
 ## 📸 Screenshots
 
-**Show Options** opens the same five tabs as on Windows, plus an About page.
+**Show Options** opens five tabs of settings, plus an About page.
 
 | General | Display | Local Resources |
 | --- | --- | --- |
@@ -153,7 +177,7 @@ A dark desktop gets a dark app:
 
 ## ⌨️ Command line
 
-mstsc's syntax, with `/`, not GNU's `-`:
+Slashes with values after a colon, not GNU's `-`:
 
 | Option | What it does |
 | --- | --- |
@@ -170,38 +194,41 @@ mstsc's syntax, with `/`, not GNU's `-`:
 | `/edit <file>` | open a file for editing without connecting |
 | `/?` `--help` `--version` | help and version |
 
-Give it a file or `/v:` and the app connects on startup, exactly as mstsc does.
+Give it a file or `/v:` and the app connects on startup.
 
 ### Environment variables
 
 | Variable | Effect |
 | --- | --- |
-| `MSTSC_FREERDP` | path to the FreeRDP binary to use, skipping auto-detection |
-| `MSTSC_EMBED=0` | turn off embedded sessions; FreeRDP opens its own window |
-| `MSTSC_NATIVE_THEME=1` | keep plain GTK styling, don't load the Windows-like CSS — this is also the way to let a dark GTK theme through |
+| `LUMENRDC_FREERDP` | path to the FreeRDP binary to use, skipping auto-detection |
+| `LUMENRDC_EMBED=0` | turn off embedded sessions; FreeRDP opens its own window |
+| `LUMENRDC_NO_DETACH=1` | keep the process in the foreground when started from a terminal |
+| `LUMENRDC_NATIVE_THEME=1` | keep plain GTK styling, don't load the bundled CSS — this is also the way to let a dark GTK theme through |
+
+The `MSTSC_*` spelling from 0.x is still accepted for each of these.
 
 ---
 
-## 📊 Compared with mstsc on Windows
+## 📊 What is and is not implemented
 
 Where something differs, the reason is written down rather than left for you to discover.
 
 | Feature | Here | Notes |
 | --- | --- | --- |
-| Connect dialog, five tabs, Show Options | ✅ | Windows 11 layout and wording |
-| `.rdp` read/write, unknown keys preserved | ✅ | UTF‑16LE + BOM, CRLF, mstsc key order |
+| Connect dialog, five tabs, Show Options | ✅ | keyboard-first layout, no duplicated mnemonics |
+| `.rdp` read/write, unknown keys preserved | ✅ | UTF‑16LE + BOM, CRLF, conventional key order |
 | Credential prompt, keyring storage | ✅ | libsecret; password never on the command line |
 | Certificate warning with thumbprint pinning | ✅ | checked before credentials are sent |
 | Resolution, colour depth, display scaling | ✅ | slider ending in Full Screen, 15/16/24/32-bit |
 | Audio playback and recording, keyboard hook | ✅ | |
 | Printers, clipboard, smart cards, COM ports, drives | ✅ | camera redirection is disabled if your FreeRDP lacks `/camera` |
-| Experience presets, auto-reconnect | ✅ | the same effect matrix mstsc applies per connection speed |
-| RD Gateway | ◑ | server, user name, domain, bypass-for-local addresses; the smart-card credential source is not in the UI |
+| Experience presets, auto-reconnect | ✅ | an effect matrix per connection speed |
+| RD Gateway | ✅ | server, user name, domain, bypass-for-local addresses, logon method |
 | Multi-monitor | ✅ | see the trade-off below |
 | Connection bar drawn by the app | ✅ | floating window: pin / minimise / full screen / close |
 | Full-screen button while *Use all my monitors* is on | ❌ | FreeRDP owns that window and ignores state changes from outside — press **Ctrl+Alt+Enter**, its own shortcut |
-| A profile per computer, filled in on selection | ✅ | more than mstsc does — it only keeps a most-recently-used list |
-| RemoteApp (`remoteapplicationmode`) | ◑ | round-trips in `.rdp`, no UI to edit it — mstsc has none either |
+| A profile per computer, filled in on selection | ✅ | shown in bold in the list; right-click to export, forget or remove |
+| RemoteApp (`remoteapplicationmode`) | ◑ | round-trips in `.rdp`, no UI to edit it |
 | Several sessions in tabs | ❌ | one session per window for now |
 
 **The one trade-off worth knowing.** *Use all my monitors* and the embedded session are
@@ -214,14 +241,14 @@ is on, the session gets its own window and the connection bar floats above it.
 ## 🔧 How it works
 
 The RDP protocol itself is FreeRDP's job (NLA/CredSSP, RDPGFX/H.264, RDPDR, RDPSND,
-gateway). This project is the part that makes it *mstsc*: the dialog, the file format,
-the credentials, the session experience.
+gateway). This project is everything around it: the dialog, the file format, the
+credentials, the session experience.
 
 ```
-mstsc              launcher; runs from the repo or after installation
-mstsc_app/
+lumenrdc           launcher; runs from the repo or after installation
+lumenrdc_app/
   rdpfile.py       .rdp reading and writing, format and unknown keys preserved
-  settings.py      the model, one property per .rdp key, with mstsc's defaults
+  settings.py      the model, one property per .rdp key, with its defaults
   freerdp.py       binary detection, Settings -> FreeRDP command line
   session.py       running and watching the FreeRDP process
   certs.py         fetching the server certificate, the trusted-host store
@@ -229,18 +256,18 @@ mstsc_app/
   profiles.py      a saved profile per computer
   config.py        config directory, most-recently-used list
   backend.py       picks the GDK backend before GTK opens the display
-  cli.py           mstsc-style command line
+  cli.py           slash-style command line
   ui/
     app.py           Gtk.Application, initial Settings, loads style.css
     main_window.py   the main window and the connect flow
     embed.py         embedded session and the connection bar
     remote_window.py driving FreeRDP's own window over X11
     dialogs.py       credentials, certificate, audio, devices, gateway
-    common.py        Windows-like layout helpers
-    style.css        Windows 11 metrics and colours
+    common.py        layout helpers for a compact dialog
+    style.css        metrics and colours of the app
     tabs/            the five tabs, plus About
 packaging/         .desktop, MIME type, icons, install.sh, build-deb.sh
-tests/             149 automated tests
+tests/             172 automated tests
 docs/              plan and progress notes
 ```
 
@@ -253,8 +280,8 @@ No build step — it is Python and GTK 3.
 ```bash
 git clone https://github.com/nguyenhuuducit91/LumenRDC.git
 cd LumenRDC
-python3 -m unittest discover -s tests -t .    # 149 tests
-./mstsc                                        # run it
+python3 -m unittest discover -s tests -t .    # 172 tests
+./lumenrdc                                     # run it
 ```
 
 What the tests actually check, beyond the usual:
@@ -282,7 +309,7 @@ If this saves you a trip back to Windows, a coffee is very welcome.
 
 | Bank transfer | PayPal |
 | --- | --- |
-| <img src="mstsc_app/ui/assets/qr-bank.png" width="200" /> | <img src="mstsc_app/ui/assets/qr-paypal.png" width="200" /> |
+| <img src="lumenrdc_app/ui/assets/qr-bank.png" width="200" /> | <img src="lumenrdc_app/ui/assets/qr-paypal.png" width="200" /> |
 
 </div>
 
@@ -290,8 +317,8 @@ If this saves you a trip back to Windows, a coffee is very welcome.
 
 ## 📄 Licence
 
-MIT © 2026 Nguyen Huu Duc (VIETIS). See [LICENSE](LICENSE).
+MIT © 2026 Nguyễn Hữu Đức. See [LICENSE](LICENSE).
 
-Remote Desktop Connection, mstsc and Windows are trademarks of Microsoft Corporation.
-This project is not affiliated with or endorsed by Microsoft. FreeRDP is licensed under
-the Apache License 2.0 and is used as a separate program, not linked into this code.
+Windows and Remote Desktop are trademarks of Microsoft Corporation. This project is not
+affiliated with or endorsed by Microsoft. FreeRDP is licensed under the Apache License
+2.0 and is used as a separate program, not linked into this code.

@@ -12,10 +12,10 @@ import tempfile
 import unittest
 from unittest import mock
 
-from mstsc_app import config, freerdp, profiles
-from mstsc_app import settings as S
-from mstsc_app.cli import parse
-from mstsc_app.settings import Settings
+from lumenrdc_app import config, freerdp, profiles
+from lumenrdc_app import settings as S
+from lumenrdc_app.cli import parse
+from lumenrdc_app.settings import Settings
 
 
 class RecentListTest(unittest.TestCase):
@@ -95,7 +95,7 @@ class AuthRetryTest(unittest.TestCase):
         self.assertIsNotNone(freerdp.describe_exit(freerdp.EXIT_AUTH_FAILED))
 
     def test_retry_limit_is_three(self):
-        from mstsc_app.ui import main_window
+        from lumenrdc_app.ui import main_window
 
         self.assertEqual(main_window.MAX_AUTH_ATTEMPTS, 3)
         self.assertIn("credentials", main_window.AUTH_FAILED_MESSAGE.lower())
@@ -122,7 +122,7 @@ class GatewayCredentialSourceTest(unittest.TestCase):
         )
 
     def test_dialog_offers_every_documented_source(self):
-        from mstsc_app.ui.dialogs import GatewayDialog
+        from lumenrdc_app.ui.dialogs import GatewayDialog
 
         values = [value for value, _label in GatewayDialog.CRED_SOURCE]
         self.assertEqual(
@@ -145,7 +145,7 @@ class OpenFlagTest(unittest.TestCase):
         self.assertFalse(parse(["/open"]).auto_connect)
 
     def test_listed_in_usage(self):
-        from mstsc_app.cli import USAGE
+        from lumenrdc_app.cli import USAGE
 
         self.assertIn("/open", USAGE)
 
@@ -155,7 +155,9 @@ class DesktopFileTest(unittest.TestCase):
 
     def setUp(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        path = os.path.join(root, "packaging", "com.vietis.mstsc.desktop")
+        from lumenrdc_app import APP_ID
+
+        path = os.path.join(root, "packaging", f"{APP_ID}.desktop")
         with open(path, encoding="utf-8") as fh:
             self.text = fh.read()
 
@@ -183,29 +185,29 @@ class LightThemeOnlyTest(unittest.TestCase):
         # Rule ".dark" mà còn sót thì thành mã chết: không ai gắn lớp đó nữa.
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         with open(
-            os.path.join(root, "mstsc_app", "ui", "style.css"), encoding="utf-8"
+            os.path.join(root, "lumenrdc_app", "ui", "style.css"), encoding="utf-8"
         ) as fh:
             css = fh.read()
         self.assertNotIn(".dark", css)
 
     def test_theme_class_never_adds_dark(self):
-        # Kể cả khi ai đó vẫn đặt MSTSC_DARK theo thói quen cũ.
+        # Kể cả khi ai đó vẫn đặt biến MSTSC_DARK theo thói quen của bản 0.x.
         import gi
 
         gi.require_version("Gtk", "3.0")
         from gi.repository import Gtk
 
-        from mstsc_app.ui import common
+        from lumenrdc_app.ui import common
 
         with mock.patch.dict(os.environ, {"MSTSC_DARK": "1"}):
             window = Gtk.Window()
             common.apply_theme_class(window)
             ctx = window.get_style_context()
-            self.assertTrue(ctx.has_class("mstsc"))
+            self.assertTrue(ctx.has_class("lumenrdc"))
             self.assertFalse(ctx.has_class("dark"))
 
     def test_dark_switch_is_gone_from_the_code(self):
-        from mstsc_app.ui import app, common
+        from lumenrdc_app.ui import app, common
 
         self.assertFalse(hasattr(common, "prefers_dark"))
         self.assertTrue(hasattr(app, "_force_light_theme"))

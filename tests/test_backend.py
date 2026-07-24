@@ -24,7 +24,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 class BackendIsChosenBeforeGtkImportTest(unittest.TestCase):
     def _run(self, env_extra: dict[str, str]) -> str:
-        """Chạy `python -m mstsc_app` với gi giả; trả về GDK_BACKEND lúc import."""
+        """Chạy `python -m lumenrdc_app` với gi giả; trả về GDK_BACKEND lúc import."""
         with tempfile.TemporaryDirectory() as tmp:
             record = os.path.join(tmp, "backend.txt")
             os.makedirs(os.path.join(tmp, "gi"))
@@ -46,7 +46,7 @@ class BackendIsChosenBeforeGtkImportTest(unittest.TestCase):
             env.pop("GDK_BACKEND", None)
             env.update(env_extra)
             proc = subprocess.run(
-                [sys.executable, "-m", "mstsc_app", "/v:pc"],
+                [sys.executable, "-m", "lumenrdc_app", "/v:pc"],
                 env=env,
                 capture_output=True,
                 text=True,
@@ -75,7 +75,7 @@ class BackendIsChosenBeforeGtkImportTest(unittest.TestCase):
         """
         import ast
 
-        with open(os.path.join(REPO, "mstsc_app", "backend.py")) as fh:
+        with open(os.path.join(REPO, "lumenrdc_app", "backend.py")) as fh:
             tree = ast.parse(fh.read())
 
         imported: list[str] = []

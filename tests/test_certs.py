@@ -11,7 +11,7 @@ import struct
 import threading
 import unittest
 
-from mstsc_app import certs
+from lumenrdc_app import certs
 
 
 def _serve_once(handler) -> tuple[str, int, threading.Thread]:

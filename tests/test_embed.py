@@ -11,7 +11,7 @@ import os
 import unittest
 from unittest import mock
 
-from mstsc_app.ui import embed
+from lumenrdc_app.ui import embed
 
 
 class WantsEmbedTest(unittest.TestCase):

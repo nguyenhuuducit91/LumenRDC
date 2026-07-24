@@ -16,7 +16,7 @@
     <expanded-acronym>Remote Desktop Protocol</expanded-acronym>
     <glob pattern="*.rdp" weight="80"/>
     <!--
-      File mstsc ghi ra là UTF-16LE có BOM nên bị coi là nhị phân, phần mở rộng
+      File .rdp ghi ra là UTF-16LE có BOM nên bị coi là nhị phân, phần mở rộng
       quyết định kiểu và weight ở trên thắng. File .rdp dạng UTF-8 thì lại là
       text thuần: lúc đó glob hoà nhau và bộ đoán kiểu quay sang xét nội dung,
       chọn kiểu nào là "con" của text/plain — nên phải khai báo cả hai điều

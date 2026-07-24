@@ -1,4 +1,4 @@
-"""Giao diện GTK3, dựng lại hộp thoại của mstsc.exe.
+"""Giao diện GTK3 — hộp thoại kết nối và các tab tuỳ chọn.
 
 Mỗi tab là một widget có hai phương thức ``load(settings)`` và
 ``store(settings)``: nạp giá trị lên widget và ghi ngược về model. Cửa sổ

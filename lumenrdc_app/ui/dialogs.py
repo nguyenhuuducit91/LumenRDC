@@ -1,7 +1,7 @@
 """Các hộp thoại phụ: âm thanh, thiết bị, gateway, đăng nhập, chứng chỉ.
 
 Mỗi hộp thoại cấu hình theo mẫu ``run_and_apply()``: hiện lên, chờ người
-dùng, ghi thẳng vào :class:`~mstsc_app.settings.Settings` nếu bấm OK, trả về
+dùng, ghi thẳng vào :class:`~lumenrdc_app.settings.Settings` nếu bấm OK, trả về
 True/False. Hộp thoại hỏi thông tin thì có hàm ``ask_*`` riêng trả dữ liệu.
 """
 

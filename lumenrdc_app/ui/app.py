@@ -6,7 +6,7 @@ import os
 
 from gi.repository import Gdk, Gio, GLib, Gtk
 
-from .. import APP_ID, APP_NAME, config, creds
+from .. import APP_ID, APP_NAME, WM_CLASS, config, creds, env
 from ..cli import Options
 from ..settings import Settings
 from . import common, dialogs
@@ -47,18 +47,18 @@ class Application(Gtk.Application):
     def do_startup(self) -> None:
         Gtk.Application.do_startup(self)
         GLib.set_application_name(APP_NAME)
-        GLib.set_prgname("mstsc")
+        GLib.set_prgname(WM_CLASS)
         _install_css()
 
 
 def _install_css() -> None:
     """Nạp style.css để ép metric giống Windows 11.
 
-    Bỏ qua nếu MSTSC_NATIVE_THEME được đặt (giữ nguyên giao diện GTK gốc) hoặc
+    Bỏ qua nếu LUMENRDC_NATIVE_THEME được đặt (giữ nguyên giao diện GTK gốc) hoặc
     nếu không có màn hình (chạy test headless). Provider dùng mức APPLICATION
     nên vẫn thấp hơn CSS người dùng đặt tay và không đụng ứng dụng khác.
     """
-    if os.environ.get("MSTSC_NATIVE_THEME"):
+    if env("NATIVE_THEME"):
         return
     screen = Gdk.Screen.get_default()
     if screen is None:

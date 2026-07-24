@@ -15,9 +15,9 @@ import subprocess
 import unittest
 from unittest import mock
 
-from mstsc_app import freerdp
-from mstsc_app import settings as S
-from mstsc_app.settings import Settings
+from lumenrdc_app import freerdp
+from lumenrdc_app import settings as S
+from lumenrdc_app.settings import Settings
 
 
 def _settings(**changes) -> Settings:

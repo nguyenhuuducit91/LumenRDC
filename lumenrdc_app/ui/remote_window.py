@@ -2,7 +2,7 @@
 
 Khi bật "Use all my monitors", phiên **không** nhúng được: có ``/parent-window``
 là FreeRDP lấy kích thước cửa sổ cha làm màn hình duy nhất và bỏ qua bố cục
-nhiều màn hình (xem :func:`mstsc_app.ui.embed.should_embed`). Cửa sổ lúc đó là
+nhiều màn hình (xem :func:`lumenrdc_app.ui.embed.should_embed`). Cửa sổ lúc đó là
 của FreeRDP, ta không có widget GTK nào cho nó.
 
 Vẫn theo dõi và thu nhỏ được: tìm cửa sổ theo ``_NET_WM_PID`` của tiến trình

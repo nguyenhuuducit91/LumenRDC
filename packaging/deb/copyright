@@ -1,11 +1,8 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: mstsc
-Source: https://github.com/vietis/mstsc
+Upstream-Name: lumenrdc
+Source: https://github.com/nguyenhuuducit91/LumenRDC
 
 Files: *
-Copyright: 2026 VIETIS
-License: proprietary
- Phần mềm nội bộ của VIETIS. Chưa công bố giấy phép mã nguồn mở.
- .
- TODO: dự án chưa có file LICENSE — chốt được giấy phép rồi thì sửa lại
- đoạn này cho khớp (và đổi trường License: ở trên).
+Copyright: 2026 Nguyễn Hữu Đức
+License: MIT
+ Xem file LICENSE kèm theo mã nguồn.

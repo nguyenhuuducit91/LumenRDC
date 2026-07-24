@@ -8,7 +8,7 @@
 set -e
 
 if [ "$1" = "configure" ] && command -v py3compile >/dev/null 2>&1; then
-    py3compile /usr/share/mstsc/mstsc_app || true
+    py3compile /usr/share/lumenrdc/lumenrdc_app || true
 fi
 
 exit 0

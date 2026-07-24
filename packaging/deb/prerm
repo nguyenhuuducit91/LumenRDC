@@ -4,9 +4,9 @@
 set -e
 
 if command -v py3clean >/dev/null 2>&1; then
-    py3clean /usr/share/mstsc/mstsc_app || true
+    py3clean /usr/share/lumenrdc/lumenrdc_app || true
 else
-    find /usr/share/mstsc/mstsc_app -name __pycache__ -type d -prune \
+    find /usr/share/lumenrdc/lumenrdc_app -name __pycache__ -type d -prune \
         -exec rm -rf {} + 2>/dev/null || true
 fi
 

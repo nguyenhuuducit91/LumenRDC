@@ -10,17 +10,17 @@ from __future__ import annotations
 import os
 import unittest
 
-from mstsc_app.ui.tabs import about
+from lumenrdc_app.ui.tabs import about
 
 
 class AssetsTest(unittest.TestCase):
     def test_qr_files_shipped(self):
-        # install.sh và build-deb.sh chép nguyên mstsc_app, nên ảnh phải nằm
+        # install.sh và build-deb.sh chép nguyên lumenrdc_app, nên ảnh phải nằm
         # trong gói chứ không phải ngoài repo.
         for _caption, filename in about.DONATE_QR:
             path = about.asset(filename)
             self.assertTrue(os.path.isfile(path), f"thiếu {filename}")
-            self.assertIn("mstsc_app", path)
+            self.assertIn("lumenrdc_app", path)
 
     def test_assets_inside_package(self):
         package = os.path.dirname(os.path.dirname(os.path.abspath(about.__file__)))
@@ -29,7 +29,7 @@ class AssetsTest(unittest.TestCase):
 
 class ContentTest(unittest.TestCase):
     def test_version_matches_package(self):
-        from mstsc_app import __version__
+        from lumenrdc_app import __version__
 
         self.assertTrue(__version__)
         # Tab hiện "v" + __version__; đọc thẳng biến để khỏi lệch khi lên bản.
@@ -41,11 +41,12 @@ class ContentTest(unittest.TestCase):
         # Số hiển thị chỉ khác số quay ở dấu cách.
         self.assertEqual(about.PHONE_TEXT.replace(" ", ""), about.PHONE)
 
-    def test_no_git_link(self):
-        # Liên kết git đã ẩn: đừng để lọt lại qua một hằng nào đó.
-        for name, value in vars(about).items():
-            if isinstance(value, str) and not name.startswith("__"):
-                self.assertNotIn("github", value.lower(), f"{name} còn link git")
+    def test_github_link_present(self):
+        # Dòng GitHub trong khối Developer lấy URL từ gói, không hard-code.
+        from lumenrdc_app import GITHUB_URL
+
+        self.assertTrue(GITHUB_URL.startswith("https://github.com/"))
+        self.assertIn("LumenRDC", GITHUB_URL)
 
 
 class LanguageTest(unittest.TestCase):

@@ -6,9 +6,9 @@ import os
 import tempfile
 import unittest
 
-from mstsc_app import cli
-from mstsc_app import settings as S
-from mstsc_app.ui import app as ui_app
+from lumenrdc_app import cli
+from lumenrdc_app import settings as S
+from lumenrdc_app.ui import app as ui_app
 
 
 class ParseTest(unittest.TestCase):
@@ -72,7 +72,7 @@ class OverrideTest(unittest.TestCase):
     """Tham số dòng lệnh phải thắng giá trị đọc từ file, giống mstsc."""
 
     def _apply(self, argv):
-        from mstsc_app.settings import Settings
+        from lumenrdc_app.settings import Settings
 
         st = Settings.new_default()
         st.full_address = "trong-file.example.com"
@@ -101,7 +101,7 @@ class OverrideTest(unittest.TestCase):
         self.assertTrue(self._apply(["/restrictedAdmin"]).restricted_admin)
 
     def test_prompt_drops_saved_password(self):
-        from mstsc_app.settings import Settings
+        from lumenrdc_app.settings import Settings
 
         st = Settings.new_default()
         st.password = "hunter2"
@@ -114,7 +114,7 @@ class SettingsHelperTest(unittest.TestCase):
     """Vài chỗ dễ sai trong model: tách host/cổng và tên đăng nhập."""
 
     def _st(self, address):
-        from mstsc_app.settings import Settings
+        from lumenrdc_app.settings import Settings
 
         st = Settings.new_default()
         st.full_address = address

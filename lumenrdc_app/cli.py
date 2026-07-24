@@ -1,9 +1,9 @@
-"""Phân tích tham số dòng lệnh theo cú pháp của mstsc.exe.
+"""Phân tích tham số dòng lệnh.
 
-mstsc dùng dấu ``/`` chứ không phải ``-``, và tham số đi liền sau dấu hai
-chấm (``/v:server``). argparse không diễn tả được kiểu này nên ta tự tách.
-Cú pháp GNU quen thuộc trên Linux (``--help``, ``--version``) cũng được
-chấp nhận cho tiện.
+Cú pháp dùng dấu ``/`` với giá trị đi liền sau dấu hai chấm (``/v:server``) để
+tương thích với các file lệnh RDP có sẵn. argparse không diễn tả được kiểu này
+nên ta tự tách. Cú pháp GNU quen thuộc trên Linux (``--help``, ``--version``)
+cũng được chấp nhận cho tiện.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import os
 from dataclasses import dataclass
 
 USAGE = """\
-Usage: mstsc [<connection file>] [/v:<server[:port]>] [options]
+Usage: lumenrdc [<connection file>] [/v:<server[:port]>] [options]
 
   <connection file>  the .rdp file to open
   /v:<server>        computer to connect to, with a port if not 3389
@@ -55,7 +55,7 @@ class Options:
 
     @property
     def auto_connect(self) -> bool:
-        """mstsc kết nối ngay khi được chỉ định máy chủ hoặc file."""
+        """Có máy chủ hoặc file thì kết nối ngay, không chờ bấm Connect."""
         return not self.edit and bool(self.server or self.path)
 
 

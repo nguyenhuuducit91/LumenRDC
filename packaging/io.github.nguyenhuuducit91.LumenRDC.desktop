@@ -1,23 +1,25 @@
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=Remote Desktop Connection
+# Name là tên thương hiệu; GenericName là mô tả chung để tìm trong Activities.
+Name=LumenRDC
 GenericName=Remote Desktop Client
 Comment=Connect to another computer with Remote Desktop
 # @EXEC@ được install.sh thay bằng đường dẫn tuyệt đối của launcher: phiên
 # desktop không phải lúc nào cũng có ~/.local/bin trong PATH.
 Exec=@EXEC@ %f
 TryExec=@EXEC@
-Icon=com.vietis.mstsc
+Icon=io.github.nguyenhuuducit91.LumenRDC
 Terminal=false
 StartupNotify=true
 # Cả cửa sổ GTK của ta lẫn cửa sổ phiên do FreeRDP mở đều mang WM_CLASS
-# "mstsc" (xem ui/app.py và cờ /wm-class trong freerdp.py), nên chúng gộp
-# chung một biểu tượng trên dock.
-StartupWMClass=mstsc
+# "lumenrdc" (hằng WM_CLASS trong __init__.py, dùng ở ui/app.py và cờ
+# /wm-class trong freerdp.py), nên chúng gộp chung một biểu tượng trên dock.
+StartupWMClass=lumenrdc
 Categories=Network;RemoteAccess;GTK;
 MimeType=application/x-rdp;
-Keywords=RDP;Remote;Desktop;Windows;Terminal Server;mstsc;
+# Giữ "mstsc" trong Keywords: người quen Windows tìm bằng chữ đó.
+Keywords=RDP;Remote;Desktop;Windows;Terminal Server;mstsc;LumenRDC;
 # Chuột phải vào biểu tượng trên dock. "New connection" mở hộp thoại trắng dù
 # đang có cửa sổ khác (app chạy chế độ NON_UNIQUE nên mỗi lần gọi là một cửa
 # sổ mới); "Open a connection file..." vào thẳng hộp thoại chọn file.

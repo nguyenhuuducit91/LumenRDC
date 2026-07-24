@@ -1,4 +1,4 @@
-Package: mstsc
+Package: lumenrdc
 Version: @VERSION@
 Section: net
 Priority: optional
@@ -8,11 +8,12 @@ Installed-Size: @SIZE@
 Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-3.0, freerdp3-x11 | freerdp2-x11 | freerdp-x11
 Recommends: libsecret-tools, gir1.2-secret-1, python3-cryptography, x11-utils
 Suggests: openssl
-Homepage: https://github.com/vietis/mstsc
-Description: Remote Desktop Connection cho Linux
- Bản dựng lại giao diện mstsc.exe của Windows 11: hộp thoại nhỏ với ô
- Computer/User và nút "Show Options" mở ra năm tab General / Display /
- Local Resources / Experience / Advanced.
+Homepage: https://github.com/nguyenhuuducit91/LumenRDC
+Description: LumenRDC — trình kết nối máy tính từ xa qua RDP
+ Giao diện GTK gọn: ô Computer/User để kết nối nhanh, nút "Show Options" mở ra
+ năm tab General / Display / Local Resources / Experience / Advanced khi cần
+ chỉnh sâu.
  .
- Việc kết nối do FreeRDP đảm nhiệm. File .rdp đọc/ghi đúng định dạng của
- Microsoft, mật khẩu cất trong keyring của desktop qua libsecret.
+ Giao thức do FreeRDP đảm nhiệm. File .rdp đọc/ghi đúng định dạng chuẩn nên
+ dùng chung được với client khác; mật khẩu cất trong keyring của desktop qua
+ libsecret.

@@ -11,8 +11,8 @@ import os
 import tempfile
 import unittest
 
-from mstsc_app.rdpfile import MSTSC_KEY_ORDER, RdpFile
-from mstsc_app.settings import Settings
+from lumenrdc_app.rdpfile import MSTSC_KEY_ORDER, RdpFile
+from lumenrdc_app.settings import Settings
 
 # Trích từ một file do mstsc trên Windows 11 xuất ra, kèm vài khoá mà ứng dụng
 # này không có giao diện để sửa (remoteapplication*, loadbalanceinfo) và một

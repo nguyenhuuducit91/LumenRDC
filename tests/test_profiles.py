@@ -11,8 +11,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-from mstsc_app import profiles
-from mstsc_app.settings import Settings
+from lumenrdc_app import profiles
+from lumenrdc_app.settings import Settings
 
 
 class ProfileTestCase(unittest.TestCase):

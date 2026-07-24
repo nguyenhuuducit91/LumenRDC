@@ -1,14 +1,14 @@
 #!/bin/sh
 # dpkg tự xoá những file nó đã chép; ở đây chỉ quét nốt phần sinh ra lúc chạy.
 #
-# Cấu hình (~/.config/mstsc) và mật khẩu trong keyring vẫn giữ nguyên — giống
+# Cấu hình (~/.config/lumenrdc) và mật khẩu trong keyring vẫn giữ nguyên — giống
 # install.sh --uninstall, gỡ ứng dụng không đồng nghĩa với xoá dữ liệu.
 
 set -e
 
 case "$1" in
     remove|purge)
-        rm -rf /usr/share/mstsc
+        rm -rf /usr/share/lumenrdc
         ;;
 esac
 

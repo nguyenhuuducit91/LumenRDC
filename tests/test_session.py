@@ -13,9 +13,9 @@ import tempfile
 import time
 import unittest
 
-from mstsc_app import session as session_mod
-from mstsc_app.session import Session
-from mstsc_app.settings import Settings
+from lumenrdc_app import session as session_mod
+from lumenrdc_app.session import Session
+from lumenrdc_app.settings import Settings
 
 PASSWORD = "khong-duoc-lo-ra-ngoai-42"
 
@@ -124,26 +124,26 @@ class ExitCodeTest(unittest.TestCase):
     """Mã thoát nào là kết thúc bình thường, mã nào cần báo cho người dùng."""
 
     def test_normal_exits_are_silent(self):
-        from mstsc_app import freerdp
+        from lumenrdc_app import freerdp
 
         for code in (0, 2, 11, 12):
             self.assertIsNone(freerdp.describe_exit(code), code)
 
     def test_known_failures_have_a_message(self):
-        from mstsc_app import freerdp
+        from lumenrdc_app import freerdp
 
         self.assertIn("Authentication failed", freerdp.describe_exit(134))
         self.assertIn("server name", freerdp.describe_exit(140))
 
     def test_unknown_code_still_reports_something(self):
-        from mstsc_app import freerdp
+        from lumenrdc_app import freerdp
 
         message = freerdp.describe_exit(99, "loi dong 1\nloi dong 2")
         self.assertIn("99", message)
         self.assertIn("loi dong 2", message)
 
     def test_signal_is_reported_as_such(self):
-        from mstsc_app import freerdp
+        from lumenrdc_app import freerdp
 
         self.assertIn("signal 9", freerdp.describe_exit(-9))
 

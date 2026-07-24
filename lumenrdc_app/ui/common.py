@@ -10,13 +10,15 @@ import os
 
 from gi.repository import Gtk
 
+from .. import APP_ID
+
 # Khoảng cách chuẩn, chọn cho gần tỉ lệ của hộp thoại Windows.
 SPACING = 6
 MARGIN = 12
 INDENT = 12
 
 # Tên biểu tượng ứng dụng, khớp với Icon= trong file .desktop.
-APP_ICON = "com.vietis.mstsc"
+APP_ICON = APP_ID
 
 def apply_theme_class(window: Gtk.Window) -> None:
     """Gắn lớp "mstsc" cho một cửa sổ.
@@ -25,7 +27,7 @@ def apply_theme_class(window: Gtk.Window) -> None:
     dark mode, nên ở đây cũng không — desktop có để tối thì giao diện vẫn sáng
     (xem ``app._force_light_theme`` để hiểu vì sao phải ép cả theme GTK).
     """
-    window.get_style_context().add_class("mstsc")
+    window.get_style_context().add_class("lumenrdc")
 
 
 def apply_window_icon(window: Gtk.Window) -> None:
@@ -149,7 +151,7 @@ def host_combo() -> Gtk.ComboBox:
     renderer = Gtk.CellRendererText()
     cb.pack_start(renderer, True)
     cb.add_attribute(renderer, "markup", HOST_MARKUP)
-    cb.get_style_context().add_class("mstsc-combo-entry")
+    cb.get_style_context().add_class("lumen-combo-entry")
     return cb
 
 

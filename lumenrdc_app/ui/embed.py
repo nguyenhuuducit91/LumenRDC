@@ -10,7 +10,7 @@ dưới X11, và `Gtk.Socket` cũng chỉ hoạt động dưới X11. Trên phi�
 xem :func:`force_x11_if_requested`. Nếu vì lý do gì không lấy được XID, phía gọi
 phải tự lùi về chế độ cửa sổ rời (:func:`can_embed` trả False).
 
-Bật bằng biến môi trường ``MSTSC_EMBED=1``.
+Bật bằng biến môi trường ``LUMENRDC_EMBED=1``.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from .. import backend as _backend
 _ELLIPSIZE_END = Pango.EllipsizeMode.END
 
 
-# Hai hàm này sống ở mstsc_app.backend — module đó không import gi, nên
+# Hai hàm này sống ở lumenrdc_app.backend — module đó không import gi, nên
 # __main__ gọi được trước khi GTK mở display. Nhắc lại tên ở đây cho những chỗ
 # gọi cũ (và cho test) khỏi phải biết chuyện tách module.
 wants_embed = _backend.wants_embed
@@ -51,7 +51,7 @@ def socket_available() -> bool:
 def can_embed() -> bool:
     """Có đủ điều kiện kỹ thuật để nhúng phiên vào cửa sổ không.
 
-    Tất cả cùng đúng: người dùng bật MSTSC_EMBED, display là X11, và có
+    Tất cả cùng đúng: người dùng bật LUMENRDC_EMBED, display là X11, và có
     Gtk.Socket. Sai bất kỳ điều nào thì phía gọi lùi về cửa sổ rời.
     """
     return wants_embed() and backend_is_x11() and socket_available()
@@ -77,7 +77,7 @@ class ConnectionBar(Gtk.Box):
     / đóng bên phải. Nút bấm dùng icon symbolic của theme; nếu theme thiếu icon
     thì lùi về ký tự để thanh không bị trống chỗ.
 
-    Font và màu do ``style.css`` quy định (lớp ``mstsc-connection-bar``) nên
+    Font và màu do ``style.css`` quy định (lớp ``lumen-connection-bar``) nên
     thanh dùng đúng bộ chữ với phần còn lại của ứng dụng.
     """
 
@@ -99,7 +99,7 @@ class ConnectionBar(Gtk.Box):
         self._on_pin_toggled = on_pin_toggled
         self._fullscreen_state = False
 
-        self.get_style_context().add_class("mstsc-connection-bar")
+        self.get_style_context().add_class("lumen-connection-bar")
 
         # Ghim bên trái, ba nút cửa sổ bên phải, tên máy ở giữa. Hai bên nằm
         # trong một SizeGroup nên rộng bằng nhau — nếu không, phần giữa lệch về
@@ -123,13 +123,13 @@ class ConnectionBar(Gtk.Box):
         self.title_label.set_ellipsize(_ELLIPSIZE_END)
         self.title_label.set_max_width_chars(60)
         self.title_label.set_xalign(0.5)
-        self.title_label.get_style_context().add_class("mstsc-connection-title")
+        self.title_label.get_style_context().add_class("lumen-connection-title")
         self.pack_start(self.title_label, True, True, 0)
 
         self.pack_end(right, False, False, 0)
         self.close_btn = self._add_button(
             right, "window-close-symbolic", "\N{MULTIPLICATION SIGN}", "Close",
-            self._disconnect, style_class="mstsc-close",
+            self._disconnect, style_class="lumen-close",
         )
         # Nút toàn màn hình chỉ có ở chế độ nhúng, nơi cửa sổ phiên là của ta.
         # Khi FreeRDP tự sở hữu cửa sổ (bật "Use all my monitors") thì không
@@ -267,7 +267,7 @@ class ConnectionBarWindow(Gtk.Window):
         from . import common as c
 
         c.apply_theme_class(self)
-        self.get_style_context().add_class("mstsc-connection-window")
+        self.get_style_context().add_class("lumen-connection-window")
 
         # Nền trong suốt để hai góc dưới bo tròn không lòi ra nền xám của cửa
         # sổ. Không có compositor thì bỏ qua, góc chỉ hơi vuông.
@@ -368,7 +368,7 @@ class SessionView(Gtk.Box):
 
     ``on_disconnect(view)`` được gọi khi người dùng bấm nút ngắt trên thanh kết
     nối. ``xid`` chỉ có sau khi widget được realize; phía gọi nên khởi chạy
-    :class:`~mstsc_app.session.Session` sau đó.
+    :class:`~lumenrdc_app.session.Session` sau đó.
     """
 
     def __init__(

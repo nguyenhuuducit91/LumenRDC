@@ -1,4 +1,4 @@
-"""Điểm khởi động: ``python3 -m mstsc_app [file.rdp] [/v:server] ...``"""
+"""Điểm khởi động: ``python3 -m lumenrdc_app [file.rdp] [/v:server] ...``"""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         options = parse(argv)
     except CliError as exc:
-        print(f"mstsc: {exc}\n", file=sys.stderr)
+        print(f"lumenrdc: {exc}\n", file=sys.stderr)
         print(USAGE, file=sys.stderr)
         return 2
 
@@ -20,9 +20,9 @@ def main(argv: list[str] | None = None) -> int:
         print(USAGE)
         return 0
     if options.version:
-        from . import __version__
+        from . import APP_BRAND, __version__
 
-        print(f"mstsc {__version__}")
+        print(f"{APP_BRAND} {__version__}")
         return 0
 
     # PHẢI đứng trước mọi import gi: "from gi.repository import Gtk" mở display
@@ -39,7 +39,7 @@ def main(argv: list[str] | None = None) -> int:
         from gi.repository import Gtk  # noqa: F401
     except (ImportError, ValueError):
         print(
-            "mstsc: GTK 3 for Python is missing.\n"
+            "lumenrdc: GTK 3 for Python is missing.\n"
             "Install it with:\n    sudo apt install python3-gi gir1.2-gtk-3.0",
             file=sys.stderr,
         )

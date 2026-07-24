@@ -1,7 +1,7 @@
-"""Cửa sổ chính — hộp thoại Remote Desktop Connection.
+"""Cửa sổ chính — hộp thoại kết nối.
 
 Ban đầu chỉ hiện ô "Máy tính" và "Tên đăng nhập"; bấm "Hiện tuỳ chọn" mới
-mở ra năm tab của mstsc, cộng thêm tab About của riêng bản này. Hai chế độ
+mở ra năm tab tuỳ chọn, cộng thêm tab About. Hai chế độ
 dùng widget riêng nên khi chuyển qua lại ta ghi model rồi nạp lại — model là
 nơi duy nhất giữ sự thật.
 """
@@ -14,7 +14,7 @@ import threading
 
 from gi.repository import Gdk, GLib, Gtk
 
-from .. import APP_NAME, certs, config, creds, freerdp, profiles
+from .. import APP_BRAND, APP_NAME, certs, config, creds, freerdp, profiles
 from .. import settings as S
 from ..session import Session
 from ..settings import Settings, default_rdp_dir
@@ -55,7 +55,7 @@ class MainWindow(Gtk.ApplicationWindow):
         super().__init__(application=application, title=APP_NAME)
         self.settings = settings or Settings.new_default()
         self.session: Session | None = None
-        self._session_window = None      # cửa sổ phiên nhúng (chế độ MSTSC_EMBED)
+        self._session_window = None      # cửa sổ phiên nhúng (chế độ LUMENRDC_EMBED)
         self._bar_window = None          # thanh kết nối nổi khi FreeRDP tự mở cửa sổ
         self._remote = None              # cửa sổ FreeRDP nhìn qua X11
         # Chế độ /public: không đụng tới keyring lẫn lịch sử máy đã kết nối.
@@ -125,10 +125,10 @@ class MainWindow(Gtk.ApplicationWindow):
         title = Gtk.Label()
         title.set_markup(
             "<span size='large'>Remote Desktop</span>\n"
-            "<span size='x-large' weight='bold'>Connection</span>"
+            f"<span size='x-large' weight='bold'>{APP_BRAND}</span>"
         )
         title.set_xalign(0.0)
-        title.get_style_context().add_class("mstsc-title")
+        title.get_style_context().add_class("lumen-title")
         box.pack_start(title, True, True, 0)
         return box
 
@@ -222,7 +222,7 @@ class MainWindow(Gtk.ApplicationWindow):
         """Xuất hồ sơ của một máy ra file .rdp bình thường.
 
         Nạp hồ sơ lên giao diện trước rồi mới mở hộp thoại lưu: người dùng thấy
-        đúng thứ sắp ghi ra, và file sinh ra mở được bằng mstsc trên Windows.
+        đúng thứ sắp ghi ra, và file sinh ra dùng lại được ở nơi khác.
         """
         if not profiles.exists(host):
             self.notify(f"No saved settings for {host}.")
@@ -405,8 +405,8 @@ class MainWindow(Gtk.ApplicationWindow):
             "Type the name or IP address of the Windows computer you want to "
             "control, then click Connect. Click \"Show Options\" to change the "
             "display, audio, redirected devices and advanced settings; the "
-            "configuration can be saved to an .rdp file that also works with "
-            "mstsc on Windows.\n\n"
+            "configuration can be saved to an .rdp file that other RDP "
+            "clients can read as well.\n\n"
             "Picking a computer from the drop-down list restores the settings "
             "and credentials saved for that computer.\n\n"
             + binary_line
@@ -581,7 +581,7 @@ class MainWindow(Gtk.ApplicationWindow):
                     f"backend {'X11' if embed.backend_is_x11() else 'không phải X11'}, "
                     f"Gtk.Socket {'có' if embed.socket_available() else 'thiếu'}"
                 )
-            print(f"mstsc: không nhúng phiên ({reason}).", file=sys.stderr)
+            print(f"lumenrdc: không nhúng phiên ({reason}).", file=sys.stderr)
 
         # Thanh kết nối là của ứng dụng trong hai trường hợp: phiên nhúng, và
         # phiên do FreeRDP tự mở nhưng ta điều khiển được cửa sổ của nó qua
@@ -595,7 +595,7 @@ class MainWindow(Gtk.ApplicationWindow):
         own_bar = parent_xid is not None or detached_bar
         if parent_xid is None and st.display_connection_bar and not detached_bar:
             print(
-                "mstsc: thiếu xprop (gói x11-utils) nên dùng floatbar của "
+                "lumenrdc: thiếu xprop (gói x11-utils) nên dùng floatbar của "
                 "FreeRDP thay cho thanh kết nối của ứng dụng.",
                 file=sys.stderr,
             )
@@ -920,7 +920,7 @@ class _ProgressDialog(Gtk.Dialog):
 
 def _rdp_filter() -> Gtk.FileFilter:
     f = Gtk.FileFilter()
-    f.set_name("Remote Desktop Connection (*.rdp)")
+    f.set_name("Remote Desktop Connection files (*.rdp)")
     f.add_pattern("*.rdp")
     f.add_pattern("*.RDP")
     return f

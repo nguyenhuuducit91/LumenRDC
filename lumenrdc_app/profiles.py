@@ -8,7 +8,7 @@ xuống là điền lại đúng tên đăng nhập, độ phân giải, thiết
 lần trước với chính máy đó.
 
 Mật khẩu **không** nằm trong file này. Nó vẫn đi vào keyring qua
-:mod:`~mstsc_app.creds`, khoá theo (máy, tài khoản, miền).
+:mod:`~lumenrdc_app.creds`, khoá theo (máy, tài khoản, miền).
 """
 
 from __future__ import annotations

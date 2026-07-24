@@ -16,24 +16,24 @@ import os
 
 from gi.repository import Gtk
 
-from ... import APP_NAME, __version__
+from ... import APP_BRAND, GITHUB_URL, __version__
 from ...settings import Settings
 from .. import common as c
 
-# Chữ hiển thị để tiếng Anh cho khớp phần còn lại của giao diện (mstsc gốc
-# cũng tiếng Anh); chỉ chú thích trong mã là tiếng Việt.
+# Chữ hiển thị để tiếng Anh cho khớp phần còn lại của giao diện; chỉ chú thích
+# trong mã là tiếng Việt.
 DEVELOPER = "Nguyễn Hữu Đức"
 DEVELOPER_ROLE = "Software Developer · VIETIS"
 EMAIL = "duc.nguyenhuu@vietis.com.vn"
 PHONE = "0964589910"
 PHONE_TEXT = "0964 589 910"
 
-TAGLINE = "Windows Remote Desktop Connection, rebuilt for Linux"
+TAGLINE = "Remote desktop client for Linux, powered by FreeRDP"
 DEVELOPER_TITLE = "Developer"
 DONATE_TITLE = "♥ Support the developer"
 DONATE_TEXT = (
-    "If mstsc saves you a trip back to Windows, a small coffee keeps it "
-    "improving. Thank you! 🙏"
+    "If LumenRDC saves you time every day, a small coffee keeps it improving. "
+    "Thank you! 🙏"
 )
 FOOTER = "Made with ♥ in Vietnam"
 
@@ -41,6 +41,7 @@ FOOTER = "Made with ♥ in Vietnam"
 ICON_PERSON = ("avatar-default-symbolic", "system-users-symbolic", "contact-new")
 ICON_MAIL = ("mail-unread-symbolic", "mail-send-symbolic", "emblem-mail")
 ICON_PHONE = ("call-start-symbolic", "phone-symbolic", "user-available")
+ICON_CODE = ("applications-development-symbolic", "text-x-script", "applications-internet")
 
 ASSETS = os.path.join(os.path.dirname(os.path.dirname(__file__)), "assets")
 
@@ -82,7 +83,7 @@ class AboutTab(Gtk.ScrolledWindow):
         super().__init__()
         self.host_window = host
         self.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        self.get_style_context().add_class("mstsc-about")
+        self.get_style_context().add_class("lumen-about")
 
         # Cột nội dung: rộng cố định rồi căn giữa. set_size_request đặt bề rộng
         # tối thiểu, halign=CENTER giữ cho nó không nở theo cửa sổ — hai cái
@@ -110,19 +111,19 @@ class AboutTab(Gtk.ScrolledWindow):
         hero.set_margin_bottom(PAD_CARD + 8)
 
         frame = c.vbox(spacing=0)
-        frame.get_style_context().add_class("mstsc-about-hero")
+        frame.get_style_context().add_class("lumen-about-hero")
         frame.add(hero)
 
         logo = c.app_image(56)
         # Không có halign thì Gtk.Image căng hết bề ngang và cái nền trắng bo
         # góc của nó phủ luôn dải gradient.
         logo.set_halign(Gtk.Align.CENTER)
-        logo.get_style_context().add_class("mstsc-about-logo")
+        logo.get_style_context().add_class("lumen-about-logo")
         hero.pack_start(logo, False, False, 0)
 
         title = Gtk.Label()
         title.set_markup(
-            f"<span size='x-large' weight='bold'>{c.escape(APP_NAME)}</span>"
+            f"<span size='x-large' weight='bold'>{c.escape(APP_BRAND)}</span>"
         )
         hero.pack_start(title, False, False, 0)
 
@@ -130,7 +131,7 @@ class AboutTab(Gtk.ScrolledWindow):
         # không kéo dài hết dải.
         version = Gtk.Label()
         version.set_markup(f"<small><b>v{c.escape(__version__)}</b></small>")
-        version.get_style_context().add_class("mstsc-about-ver")
+        version.get_style_context().add_class("lumen-about-ver")
         row = c.hbox()
         row.set_halign(Gtk.Align.CENTER)
         row.pack_start(version, False, False, 0)
@@ -154,6 +155,14 @@ class AboutTab(Gtk.ScrolledWindow):
         rows.pack_start(
             self._link_row(ICON_PHONE, PHONE_TEXT, f"tel:{PHONE}"), False, False, 0
         )
+        rows.pack_start(
+            self._link_row(
+                ICON_CODE, GITHUB_URL.replace("https://", ""), GITHUB_URL
+            ),
+            False,
+            False,
+            0,
+        )
         return self._section(DEVELOPER_TITLE, rows)
 
     def _section(self, title: str, child: Gtk.Widget) -> Gtk.Widget:
@@ -164,18 +173,18 @@ class AboutTab(Gtk.ScrolledWindow):
         head = Gtk.Label()
         head.set_markup(f"<small><b>{c.escape(title)}</b></small>")
         head.set_xalign(0.0)
-        head.get_style_context().add_class("mstsc-about-h3")
+        head.get_style_context().add_class("lumen-about-h3")
         box.pack_start(head, False, False, 0)
 
         card = c.vbox(spacing=0)
-        card.get_style_context().add_class("mstsc-about-card")
+        card.get_style_context().add_class("lumen-about-card")
         card.add(child)
         box.pack_start(card, False, False, 0)
         return box
 
     def _name_row(self) -> Gtk.Widget:
         row = c.hbox(spacing=10)
-        row.get_style_context().add_class("mstsc-about-row")
+        row.get_style_context().add_class("lumen-about-row")
         row.pack_start(_symbolic(ICON_PERSON), False, False, 0)
         text = Gtk.Label()
         text.set_markup(
@@ -194,14 +203,14 @@ class AboutTab(Gtk.ScrolledWindow):
         lbl = Gtk.Label(label=text)
         lbl.set_xalign(0.0)
         lbl.set_ellipsize(3)             # Pango.EllipsizeMode.END
-        lbl.get_style_context().add_class("mstsc-about-link")
+        lbl.get_style_context().add_class("lumen-about-link")
         content.pack_start(lbl, True, True, 0)
 
         btn = Gtk.Button()
         btn.set_relief(Gtk.ReliefStyle.NONE)
         btn.add(content)
         btn.set_tooltip_text(uri)
-        btn.get_style_context().add_class("mstsc-about-row")
+        btn.get_style_context().add_class("lumen-about-row")
         btn.connect("clicked", self._on_open, uri)
         return btn
 
@@ -211,12 +220,12 @@ class AboutTab(Gtk.ScrolledWindow):
         c.set_margins(box, PAD_CARD)
 
         frame = c.vbox(spacing=0)
-        frame.get_style_context().add_class("mstsc-about-donate")
+        frame.get_style_context().add_class("lumen-about-donate")
         frame.add(box)
 
         head = Gtk.Label()
         head.set_markup(f"<b>{c.escape(DONATE_TITLE)}</b>")
-        head.get_style_context().add_class("mstsc-about-donate-head")
+        head.get_style_context().add_class("lumen-about-donate-head")
         box.pack_start(head, False, False, 0)
 
         text = Gtk.Label()
@@ -252,11 +261,11 @@ class AboutTab(Gtk.ScrolledWindow):
 
         item = c.vbox(spacing=6)
         image = Gtk.Image.new_from_pixbuf(pixbuf)
-        image.get_style_context().add_class("mstsc-about-qr")
+        image.get_style_context().add_class("lumen-about-qr")
         item.pack_start(image, False, False, 0)
         cap = Gtk.Label()
         cap.set_markup(f"<small><b>{c.escape(caption)}</b></small>")
-        cap.get_style_context().add_class("mstsc-about-qr-cap")
+        cap.get_style_context().add_class("lumen-about-qr-cap")
         item.pack_start(cap, False, False, 0)
         return item
 

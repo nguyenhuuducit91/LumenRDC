@@ -10,7 +10,7 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
-from mstsc_app.ui import remote_window
+from lumenrdc_app.ui import remote_window
 
 
 class AvailableTest(unittest.TestCase):

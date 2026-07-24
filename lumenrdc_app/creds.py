@@ -7,7 +7,7 @@ theo phiên đăng nhập của người dùng.
 
 Khoá ``password 51`` trong file .rdp là blob DPAPI của Windows: chỉ máy
 Windows sinh ra nó mới giải được. Ta không đọc, không ghi, chỉ giữ nguyên
-khi round-trip (:mod:`~mstsc_app.rdpfile` lo việc đó).
+khi round-trip (:mod:`~lumenrdc_app.rdpfile` lo việc đó).
 """
 
 from __future__ import annotations
@@ -15,12 +15,18 @@ from __future__ import annotations
 import shutil
 import subprocess
 
+from . import APP_ID, LEGACY_ID
 from .settings import Settings
 
-SCHEMA_NAME = "com.vietis.mstsc.Credential"
+SCHEMA_NAME = f"{APP_ID}.Credential"
+
+# Schema của bản 0.x. Chỉ dùng để đọc: mật khẩu lưu trước khi đổi tên dự án
+# vẫn phải tìm ra được, không thì người dùng tưởng mất hết.
+LEGACY_SCHEMA_NAME = f"{LEGACY_ID}.Credential"
 
 _secret = None          # module gi.repository.Secret, nạp trễ
 _schema = None
+_legacy_schema = None
 _probed = False
 
 
@@ -37,14 +43,15 @@ def _load_secret():
         from gi.repository import Secret
     except (ImportError, ValueError):
         return None
-    _schema = Secret.Schema.new(
-        SCHEMA_NAME,
-        Secret.SchemaFlags.NONE,
-        {
-            "server": Secret.SchemaAttributeType.STRING,
-            "user": Secret.SchemaAttributeType.STRING,
-            "domain": Secret.SchemaAttributeType.STRING,
-        },
+    global _legacy_schema
+    attributes = {
+        "server": Secret.SchemaAttributeType.STRING,
+        "user": Secret.SchemaAttributeType.STRING,
+        "domain": Secret.SchemaAttributeType.STRING,
+    }
+    _schema = Secret.Schema.new(SCHEMA_NAME, Secret.SchemaFlags.NONE, attributes)
+    _legacy_schema = Secret.Schema.new(
+        LEGACY_SCHEMA_NAME, Secret.SchemaFlags.NONE, dict(attributes)
     )
     _secret = Secret
     return _secret
@@ -82,9 +89,12 @@ def load(st: Settings) -> str | None:
     Secret = _load_secret()
     if Secret is not None:
         try:
-            return Secret.password_lookup_sync(_schema, _attrs(st), None)
+            found = Secret.password_lookup_sync(_schema, _attrs(st), None)
         except Exception:
             return None
+        if found is not None:
+            return found
+        return _migrate_legacy(st)
     return _secret_tool_lookup(_attrs(st))
 
 
@@ -125,6 +135,24 @@ def delete(st: Settings) -> bool:
 
 def has_saved(st: Settings) -> bool:
     return load(st) is not None
+
+
+def _migrate_legacy(st: Settings) -> str | None:
+    """Tìm mật khẩu do bản 0.x lưu, thấy thì chép sang schema mới.
+
+    Chép chứ không chuyển: mục cũ để nguyên cho ai còn cài song song bản cũ,
+    và xoá nhầm mật khẩu thì không lấy lại được.
+    """
+    if _secret is None or _legacy_schema is None:
+        return None
+    try:
+        found = _secret.password_lookup_sync(_legacy_schema, _attrs(st), None)
+    except Exception:
+        return None
+    if found is None:
+        return None
+    save(st, found)
+    return found
 
 
 # --------------------------------------------------------------------------
