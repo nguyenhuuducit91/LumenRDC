@@ -6,7 +6,7 @@ Architecture: all
 Maintainer: @MAINTAINER@
 Installed-Size: @SIZE@
 Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-3.0, freerdp3-x11 | freerdp2-x11 | freerdp-x11
-Recommends: libsecret-tools, gir1.2-secret-1, python3-cryptography
+Recommends: libsecret-tools, gir1.2-secret-1, python3-cryptography, x11-utils
 Suggests: openssl
 Homepage: https://github.com/vietis/mstsc
 Description: Remote Desktop Connection cho Linux

@@ -63,8 +63,9 @@ is everything else.
   **double-clicking a `.rdp` file opens it** through the `application/x-rdp` MIME type.
 - ⌨️ **mstsc's command line** — `/v:` `/f` `/w:` `/h:` `/span` `/multimon` `/admin`
   `/prompt` `/public` `/edit`, slashes and all.
-- 🌗 **Follows your desktop theme** — Windows 11 light by default, dark when your GTK
-  theme is dark; `MSTSC_DARK` overrides either way.
+- ☀️ **The Windows 11 light palette, always** — mstsc has no dark mode and neither does
+  this. A dark GTK theme is overridden for this process only, so the app never comes out
+  half dark and half light.
 
 > Nothing is sent anywhere. The app talks to your RDP server and to your keyring.
 
@@ -95,7 +96,7 @@ Then run `mstsc`, or find **Remote Desktop Connection** in Activities.
 | --- | --- |
 | Where it installs | `/usr/bin/mstsc`, `/usr/share/mstsc/` |
 | Dependencies | `python3 (>= 3.10)`, `python3-gi`, `gir1.2-gtk-3.0`, `freerdp3-x11 \| freerdp2-x11 \| freerdp-x11` — apt installs them for you |
-| Recommended | `gir1.2-secret-1` (keyring), `python3-cryptography` (certificate details), `libsecret-tools` |
+| Recommended | `gir1.2-secret-1` + `libsecret-tools` (keyring), `python3-cryptography` (certificate details), `x11-utils` (connection bar over a multi-monitor session) — apt installs these too |
 | Menu, icons, MIME type | registered by the package's dpkg triggers |
 | Uninstall | `sudo apt remove mstsc` |
 
@@ -177,8 +178,7 @@ Give it a file or `/v:` and the app connects on startup, exactly as mstsc does.
 | --- | --- |
 | `MSTSC_FREERDP` | path to the FreeRDP binary to use, skipping auto-detection |
 | `MSTSC_EMBED=0` | turn off embedded sessions; FreeRDP opens its own window |
-| `MSTSC_DARK=1` / `=0` | force the dark or light palette instead of following the desktop |
-| `MSTSC_NATIVE_THEME=1` | keep plain GTK styling, don't load the Windows-like CSS |
+| `MSTSC_NATIVE_THEME=1` | keep plain GTK styling, don't load the Windows-like CSS — this is also the way to let a dark GTK theme through |
 
 ---
 
