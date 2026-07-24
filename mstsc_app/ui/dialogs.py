@@ -1,0 +1,517 @@
+"""Các hộp thoại phụ: âm thanh, thiết bị, gateway, đăng nhập, chứng chỉ.
+
+Mỗi hộp thoại cấu hình theo mẫu ``run_and_apply()``: hiện lên, chờ người
+dùng, ghi thẳng vào :class:`~mstsc_app.settings.Settings` nếu bấm OK, trả về
+True/False. Hộp thoại hỏi thông tin thì có hàm ``ask_*`` riêng trả dữ liệu.
+"""
+
+from __future__ import annotations
+
+import os
+
+from gi.repository import Gtk
+
+from .. import settings as S
+from ..certs import ServerCert
+from ..settings import Settings
+from . import common as c
+
+
+class _SettingsDialog(Gtk.Dialog):
+    """Hộp thoại sửa trực tiếp một Settings, có nút OK / Cancel."""
+
+    def __init__(self, parent, title: str, settings: Settings):
+        super().__init__(title=title, transient_for=parent, modal=True)
+        self.settings = settings
+        self.add_button("_Huỷ", Gtk.ResponseType.CANCEL)
+        self.add_button("_OK", Gtk.ResponseType.OK)
+        self.set_default_response(Gtk.ResponseType.OK)
+        self.body = c.vbox(margin=c.MARGIN)
+        self.get_content_area().add(self.body)
+
+    def apply(self) -> None:                     # pragma: no cover - lớp con lo
+        raise NotImplementedError
+
+    def run_and_apply(self) -> bool:
+        self.show_all()
+        ok = self.run() == Gtk.ResponseType.OK
+        if ok:
+            self.apply()
+        self.destroy()
+        return ok
+
+
+# --------------------------------------------------------------------------
+# Âm thanh
+# --------------------------------------------------------------------------
+
+
+class AudioDialog(_SettingsDialog):
+    """Tương ứng nút Settings... trong nhóm "Remote audio"."""
+
+    PLAYBACK = [
+        (S.AUDIO_PLAY_LOCAL, "Phát trên máy này"),
+        (S.AUDIO_PLAY_REMOTE, "Phát trên máy từ xa"),
+        (S.AUDIO_PLAY_NONE, "Không phát"),
+    ]
+    RECORDING = [
+        (S.AUDIO_RECORD_NONE, "Không ghi âm"),
+        (S.AUDIO_RECORD_LOCAL, "Ghi âm từ máy này"),
+    ]
+
+    def __init__(self, parent, settings: Settings):
+        super().__init__(parent, "Âm thanh từ xa", settings)
+
+        self._play = _RadioGroup(self.PLAYBACK, settings.audiomode)
+        self.body.pack_start(c.group("Phát âm thanh từ xa", self._play), False, False, 0)
+
+        self._record = _RadioGroup(self.RECORDING, settings.audiocapturemode)
+        self.body.pack_start(c.group("Ghi âm từ xa", self._record), False, False, 0)
+
+    def apply(self) -> None:
+        self.settings.audiomode = self._play.value
+        self.settings.audiocapturemode = self._record.value
+
+
+class _RadioGroup(Gtk.Box):
+    """Cột radio button, giá trị đọc qua thuộc tính ``value``."""
+
+    def __init__(self, choices: list[tuple[int, str]], current: int):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self._buttons: list[tuple[int, Gtk.RadioButton]] = []
+        first = None
+        for value, text in choices:
+            btn = Gtk.RadioButton.new_with_label_from_widget(first, text)
+            if first is None:
+                first = btn
+            btn.set_active(value == current)
+            self._buttons.append((value, btn))
+            self.pack_start(btn, False, False, 0)
+        if not any(btn.get_active() for _v, btn in self._buttons) and self._buttons:
+            self._buttons[0][1].set_active(True)
+
+    @property
+    def value(self) -> int:
+        for value, btn in self._buttons:
+            if btn.get_active():
+                return value
+        return self._buttons[0][0] if self._buttons else 0
+
+
+# --------------------------------------------------------------------------
+# Thiết bị cục bộ
+# --------------------------------------------------------------------------
+
+# Ứng viên ổ đĩa để đề xuất: thư mục nhà và các điểm gắn kết thường gặp.
+def _candidate_drives() -> list[tuple[str, str]]:
+    """Danh sách (tên hiển thị, đường dẫn) để tick trong hộp thoại."""
+    home = os.path.expanduser("~")
+    out = [(os.path.basename(home) or "home", home)]
+    user = os.environ.get("USER", "")
+    for base in (f"/media/{user}", "/media", "/mnt", "/run/media/" + user):
+        try:
+            entries = sorted(os.listdir(base))
+        except OSError:
+            continue
+        for name in entries:
+            path = os.path.join(base, name)
+            if os.path.ismount(path) or (
+                os.path.isdir(path) and base.startswith(("/media", "/run/media"))
+            ):
+                out.append((name, path))
+    # Bỏ trùng đường dẫn, giữ thứ tự.
+    seen, unique = set(), []
+    for name, path in out:
+        if path not in seen:
+            seen.add(path)
+            unique.append((name, path))
+    return unique
+
+
+class DevicesDialog(_SettingsDialog):
+    """Tương ứng nút "More..." của nhóm "Local devices and resources".
+
+    Thư mục được chuyển tiếp thành ổ đĩa trong phiên; FreeRDP nhận chúng qua
+    cờ ``/drive:<tên>,<đường dẫn>``.
+    """
+
+    DYNAMIC = "DynamicDrives"
+
+    def __init__(self, parent, settings: Settings):
+        super().__init__(parent, "Thiết bị và tài nguyên cục bộ", settings)
+        self.set_default_size(420, 460)
+
+        self.smartcards = c.check("Thẻ thông _minh")
+        self.ports = c.check("Cổng _COM")
+        self.cameras = c.check("Cam_era")
+        self.body.pack_start(self.smartcards, False, False, 0)
+        self.body.pack_start(self.ports, False, False, 0)
+        self.body.pack_start(self.cameras, False, False, 0)
+
+        self.smartcards.set_active(settings.redirectsmartcards)
+        self.ports.set_active(settings.redirectcomports)
+        self.cameras.set_active(settings.camerastoredirect.strip() == "*")
+
+        # ------------------------------------------------------------ ổ đĩa
+        drives = c.vbox()
+        self.all_drives = c.check("_Tất cả ổ đĩa, kể cả ổ cắm sau này")
+        self.all_drives.connect("toggled", self._on_all_drives)
+        drives.pack_start(self.all_drives, False, False, 0)
+
+        self.store = Gtk.ListStore(bool, str, str)   # chọn?, tên, đường dẫn
+        view = Gtk.TreeView(model=self.store)
+        view.set_headers_visible(False)
+        toggle = Gtk.CellRendererToggle()
+        toggle.connect("toggled", self._on_row_toggled)
+        view.append_column(Gtk.TreeViewColumn("", toggle, active=0))
+        view.append_column(Gtk.TreeViewColumn("", Gtk.CellRendererText(), text=1))
+        path_cell = Gtk.CellRendererText()
+        path_cell.set_property("ellipsize", 3)       # PANGO_ELLIPSIZE_END
+        view.append_column(Gtk.TreeViewColumn("", path_cell, text=2))
+        self.view = view
+
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_min_content_height(180)
+        scroll.add(view)
+        drives.pack_start(scroll, True, True, 0)
+
+        add_btn = c.button("Thêm thư _mục...", self._on_add_folder)
+        add_btn.set_halign(Gtk.Align.START)
+        drives.pack_start(add_btn, False, False, 0)
+
+        self.body.pack_start(c.group("Ổ đĩa và thư mục", drives), True, True, 0)
+        self._fill_drives()
+
+    # ------------------------------------------------------------------ ổ đĩa
+
+    def _fill_drives(self) -> None:
+        selected = self.settings.drives
+        star = "*" in selected
+        self.all_drives.set_active(star)
+
+        chosen_paths = {}
+        for entry in selected:
+            if entry in ("*", self.DYNAMIC):
+                continue
+            if "=" in entry:
+                name, path = entry.split("=", 1)
+            else:
+                name, path = os.path.basename(entry.rstrip("/")) or entry, entry
+            chosen_paths[path] = name
+
+        rows = list(_candidate_drives())
+        for path, name in chosen_paths.items():
+            if all(path != p for _n, p in rows):
+                rows.append((name, path))
+        for name, path in rows:
+            self.store.append([path in chosen_paths, name, path])
+        self.view.set_sensitive(not star)
+
+    def _on_all_drives(self, btn) -> None:
+        self.view.set_sensitive(not btn.get_active())
+
+    def _on_row_toggled(self, _cell, path) -> None:
+        self.store[path][0] = not self.store[path][0]
+
+    def _on_add_folder(self, _button) -> None:
+        chooser = Gtk.FileChooserDialog(
+            title="Chọn thư mục cần chuyển tiếp",
+            transient_for=self,
+            action=Gtk.FileChooserAction.SELECT_FOLDER,
+        )
+        chooser.add_button("_Huỷ", Gtk.ResponseType.CANCEL)
+        chooser.add_button("_Chọn", Gtk.ResponseType.OK)
+        if chooser.run() == Gtk.ResponseType.OK:
+            path = chooser.get_filename()
+            if path and all(path != row[2] for row in self.store):
+                self.store.append([True, os.path.basename(path) or "root", path])
+        chooser.destroy()
+
+    def apply(self) -> None:
+        st = self.settings
+        st.redirectsmartcards = self.smartcards.get_active()
+        st.redirectcomports = self.ports.get_active()
+        st.camerastoredirect = "*" if self.cameras.get_active() else ""
+        if self.all_drives.get_active():
+            st.drives = ["*"]
+            return
+        entries = []
+        for chosen, name, path in self.store:
+            if chosen:
+                entries.append(f"{name}={path}")
+        st.drives = entries
+
+
+# --------------------------------------------------------------------------
+# RD Gateway
+# --------------------------------------------------------------------------
+
+
+class GatewayDialog(_SettingsDialog):
+    USAGE = [
+        (S.GW_DEFAULT, "Tự động phát hiện thiết lập RD Gateway"),
+        (S.GW_ALWAYS, "Dùng thiết lập RD Gateway dưới đây"),
+        (S.GW_IF_NEEDED, "Chỉ dùng khi kết nối trực tiếp thất bại"),
+        (S.GW_DISABLED, "Không dùng RD Gateway"),
+    ]
+
+    def __init__(self, parent, settings: Settings):
+        super().__init__(parent, "Thiết lập máy chủ RD Gateway", settings)
+        self.set_default_size(440, -1)
+
+        conn = c.vbox()
+        current = settings.gatewayusagemethod
+        # Bypass-local là biến thể của "luôn dùng", radio vẫn nằm ở mục đó.
+        radio_value = S.GW_ALWAYS if current == S.GW_BYPASS_LOCAL else current
+        self._usage = _RadioGroup(self.USAGE, radio_value)
+        conn.pack_start(self._usage, False, False, 0)
+
+        self.hostname = Gtk.Entry()
+        self.hostname.set_text(settings.gatewayhostname)
+        self.hostname.set_activates_default(True)
+        row = c.field_row("Tên _máy chủ:", self.hostname)
+        row.set_margin_start(c.INDENT + c.SPACING)
+        conn.pack_start(row, False, False, 0)
+
+        self.bypass = c.check("_Bỏ qua gateway với địa chỉ nội bộ")
+        self.bypass.set_margin_start(c.INDENT + c.SPACING)
+        self.bypass.set_active(current == S.GW_BYPASS_LOCAL)
+        conn.pack_start(self.bypass, False, False, 0)
+
+        self.body.pack_start(c.group("Thiết lập kết nối", conn), False, False, 0)
+
+        logon = c.vbox()
+        labels = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
+        self.username = Gtk.Entry()
+        self.username.set_text(settings.gatewayusername)
+        self.domain = Gtk.Entry()
+        self.domain.set_text(settings.gatewaydomain)
+        logon.pack_start(
+            c.field_row("Tên đăng _nhập:", self.username, labels), False, False, 0
+        )
+        logon.pack_start(c.field_row("Miề_n:", self.domain, labels), False, False, 0)
+        self.same_creds = c.check(
+            "Dùng thông tin đăng _nhập gateway cho cả máy từ xa"
+        )
+        self.same_creds.set_active(settings.promptcredentialonce)
+        logon.pack_start(self.same_creds, False, False, 0)
+        logon.pack_start(
+            c.dim("Bỏ trống tên đăng nhập để dùng chung tài khoản với phiên."),
+            False,
+            False,
+            0,
+        )
+        self.body.pack_start(c.group("Thiết lập đăng nhập", logon), False, False, 0)
+
+    def apply(self) -> None:
+        st = self.settings
+        usage = self._usage.value
+        if usage == S.GW_ALWAYS and self.bypass.get_active():
+            usage = S.GW_BYPASS_LOCAL
+        st.gatewayusagemethod = usage
+        st.gatewayhostname = self.hostname.get_text().strip()
+        st.gatewayusername = self.username.get_text().strip()
+        st.gatewaydomain = self.domain.get_text().strip()
+        st.promptcredentialonce = self.same_creds.get_active()
+
+
+# --------------------------------------------------------------------------
+# Đăng nhập
+# --------------------------------------------------------------------------
+
+
+def ask_credentials(
+    parent,
+    st: Settings,
+    *,
+    password: str = "",
+    error: str | None = None,
+    allow_save: bool = True,
+) -> tuple[str, str, str, bool] | None:
+    """Hỏi thông tin đăng nhập.
+
+    Trả về (username, domain, password, ghi nhớ) hoặc None nếu người dùng huỷ.
+    """
+    dialog = Gtk.Dialog(
+        title="Thông tin đăng nhập Windows", transient_for=parent, modal=True
+    )
+    dialog.add_button("_Huỷ", Gtk.ResponseType.CANCEL)
+    dialog.add_button("_OK", Gtk.ResponseType.OK)
+    dialog.set_default_response(Gtk.ResponseType.OK)
+    dialog.set_default_size(400, -1)
+
+    body = c.vbox(margin=c.MARGIN)
+    header = c.hbox(spacing=c.MARGIN)
+    header.pack_start(c.icon("dialog-password"), False, False, 0)
+    header.pack_start(
+        c.label(
+            f"Nhập thông tin đăng nhập để kết nối tới {st.host}.", wrap=True
+        ),
+        True,
+        True,
+        0,
+    )
+    body.pack_start(header, False, False, 0)
+
+    if error:
+        warn = Gtk.Label()
+        warn.set_markup(f"<span foreground='#c01c28'>{c.escape(error)}</span>")
+        warn.set_xalign(0.0)
+        warn.set_line_wrap(True)
+        body.pack_start(warn, False, False, 0)
+
+    labels = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
+    user_entry = Gtk.Entry()
+    user_entry.set_text(st.display_username)
+    user_entry.set_activates_default(True)
+    pass_entry = Gtk.Entry()
+    pass_entry.set_visibility(False)
+    pass_entry.set_input_purpose(Gtk.InputPurpose.PASSWORD)
+    pass_entry.set_text(password or "")
+    pass_entry.set_activates_default(True)
+    body.pack_start(c.field_row("Tên đăng _nhập:", user_entry, labels), False, False, 0)
+    body.pack_start(c.field_row("Mật _khẩu:", pass_entry, labels), False, False, 0)
+
+    remember = c.check("_Ghi nhớ tôi")
+    remember.set_active(st.save_credentials)
+    remember.set_sensitive(allow_save)
+    body.pack_start(remember, False, False, 0)
+
+    dialog.get_content_area().add(body)
+    dialog.show_all()
+    if st.display_username and not (password or ""):
+        pass_entry.grab_focus()
+    response = dialog.run()
+    result = None
+    if response == Gtk.ResponseType.OK:
+        raw_user = user_entry.get_text().strip()
+        domain = ""
+        if "\\" in raw_user:
+            domain, raw_user = raw_user.split("\\", 1)
+        result = (raw_user, domain, pass_entry.get_text(), remember.get_active())
+    dialog.destroy()
+    return result
+
+
+# --------------------------------------------------------------------------
+# Cảnh báo chứng chỉ
+# --------------------------------------------------------------------------
+
+
+def ask_trust_certificate(parent, cert: ServerCert) -> tuple[bool, bool]:
+    """Hỏi có kết nối dù chứng chỉ đáng ngờ không.
+
+    Trả về (đồng ý kết nối, ghi nhớ máy này).
+    """
+    dialog = Gtk.Dialog(
+        title="Không xác minh được danh tính máy tính từ xa",
+        transient_for=parent,
+        modal=True,
+    )
+    dialog.add_button("_Không kết nối", Gtk.ResponseType.CANCEL)
+    dialog.add_button("_Kết nối", Gtk.ResponseType.OK)
+    dialog.set_default_response(Gtk.ResponseType.CANCEL)
+    dialog.set_default_size(460, -1)
+
+    body = c.vbox(margin=c.MARGIN)
+    header = c.hbox(spacing=c.MARGIN)
+    header.pack_start(
+        Gtk.Image.new_from_icon_name("dialog-warning", Gtk.IconSize.DIALOG),
+        False,
+        False,
+        0,
+    )
+    header.pack_start(
+        c.label(
+            "Không thể xác minh danh tính của máy tính từ xa. Bạn có muốn kết "
+            "nối dù vậy không?",
+            wrap=True,
+        ),
+        True,
+        True,
+        0,
+    )
+    body.pack_start(header, False, False, 0)
+
+    problems = cert.problems
+    if problems:
+        text = "\n".join(f"• {p}" for p in problems)
+        body.pack_start(c.label(text, wrap=True), False, False, 0)
+
+    grid = Gtk.Grid(column_spacing=c.MARGIN, row_spacing=4)
+    rows = [
+        ("Máy chủ:", f"{cert.host}:{cert.port}"),
+        ("Chứng chỉ cấp cho:", cert.subject or "(không rõ)"),
+        ("Do:", cert.issuer or "(không rõ)"),
+        ("Hiệu lực:", f"{cert.not_before} – {cert.not_after}".strip(" –")),
+        ("Vân tay SHA-256:", cert.fingerprint_display),
+    ]
+    for i, (name, value) in enumerate(rows):
+        key = c.label(name)
+        key.set_yalign(0.0)
+        val = c.label(value, wrap=True)
+        val.set_selectable(True)
+        grid.attach(key, 0, i, 1, 1)
+        grid.attach(val, 1, i, 1, 1)
+
+    expander = Gtk.Expander(label="Xem chứng chỉ")
+    c.set_margins(grid, c.SPACING)
+    expander.add(grid)
+    body.pack_start(expander, False, False, 0)
+
+    remember = c.check("_Không hỏi lại khi kết nối tới máy tính này")
+    body.pack_start(remember, False, False, 0)
+
+    dialog.get_content_area().add(body)
+    dialog.show_all()
+    ok = dialog.run() == Gtk.ResponseType.OK
+    trust_forever = ok and remember.get_active()
+    dialog.destroy()
+    return ok, trust_forever
+
+
+# --------------------------------------------------------------------------
+# Thông báo
+# --------------------------------------------------------------------------
+
+
+def show_error(parent, title: str, message: str, detail: str | None = None) -> None:
+    dialog = Gtk.MessageDialog(
+        transient_for=parent,
+        modal=True,
+        message_type=Gtk.MessageType.ERROR,
+        buttons=Gtk.ButtonsType.OK,
+        text=title,
+    )
+    dialog.format_secondary_text(message)
+    if detail:
+        expander = Gtk.Expander(label="Chi tiết")
+        view = Gtk.TextView()
+        view.set_editable(False)
+        view.set_monospace(True)
+        view.get_buffer().set_text(detail)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_min_content_height(140)
+        scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        scroll.add(view)
+        expander.add(scroll)
+        c.set_margins(expander, c.SPACING)
+        dialog.get_content_area().add(expander)
+        dialog.show_all()
+    dialog.run()
+    dialog.destroy()
+
+
+def ask_yes_no(parent, title: str, message: str) -> bool:
+    dialog = Gtk.MessageDialog(
+        transient_for=parent,
+        modal=True,
+        message_type=Gtk.MessageType.QUESTION,
+        buttons=Gtk.ButtonsType.YES_NO,
+        text=title,
+    )
+    dialog.format_secondary_text(message)
+    answer = dialog.run() == Gtk.ResponseType.YES
+    dialog.destroy()
+    return answer
