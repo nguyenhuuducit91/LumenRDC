@@ -233,7 +233,11 @@ def build_args(
 
     scale = st.desktopscalefactor
     if scale and scale != 100:
+        # /scale chỉ nhận 100|140|180 nên phải làm tròn về nấc gần nhất, còn
+        # /scale-desktop nhận 100..500 nên giữ được đúng tỷ lệ người dùng chọn
+        # cho ứng dụng desktop (chỗ chữ và biểu tượng nhỏ gây khó chịu nhất).
         a.append(f"/scale:{_scale_for(scale)}")
+        a.append(f"/scale-desktop:{max(100, min(500, scale))}")
 
     if st.display_connection_bar:
         sticky = "on" if st.pin_connection_bar else "off"

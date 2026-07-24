@@ -21,6 +21,18 @@ COLOR_DEPTH_LABELS = [
     (32, "Chất lượng cao nhất (32 bit)"),
 ]
 
+# Tỷ lệ hiển thị (khoá .rdp "desktopscalefactor"): với màn hình độ phân giải cao,
+# 100% làm chữ và biểu tượng bên máy từ xa bé xíu. Các mức dưới đây trùng với
+# mức DPI Windows cho chọn trong Settings > Display > Scale.
+SCALE_LABELS = [
+    (100, "100% (không phóng)"),
+    (125, "125%"),
+    (140, "140%"),
+    (150, "150%"),
+    (175, "175%"),
+    (200, "200%"),
+]
+
 
 class DisplayTab(Gtk.Box):
     def __init__(self, host):
@@ -62,6 +74,28 @@ class DisplayTab(Gtk.Box):
 
         self.pack_start(c.group("Cấu hình hiển thị", disp), False, False, 0)
 
+        # ------------------------------------------------------ Tỷ lệ hiển thị
+        zoom = c.vbox()
+        zoom.pack_start(
+            c.label(
+                "Phóng to chữ và biểu tượng của máy từ xa. Dùng khi màn hình có "
+                "độ phân giải cao làm mọi thứ hiển thị quá nhỏ.",
+                wrap=True,
+            ),
+            False,
+            False,
+            0,
+        )
+        self.scale_factor = c.combo(SCALE_LABELS)
+        self.scale_factor.set_halign(Gtk.Align.START)
+        zoom.pack_start(self.scale_factor, False, False, 0)
+
+        self.dynamic_resolution = c.check(
+            "Tự đổi độ _phân giải theo kích thước cửa sổ"
+        )
+        zoom.pack_start(self.dynamic_resolution, False, False, 0)
+        self.pack_start(c.group("Tỷ lệ hiển thị", zoom), False, False, 0)
+
         # ---------------------------------------------------------------- Colors
         colors = c.vbox()
         colors.pack_start(c.label("Chọn độ sâu màu cho phiên từ xa."), False, False, 0)
@@ -94,6 +128,8 @@ class DisplayTab(Gtk.Box):
         self._on_scale(self.scale)
         self.multimon.set_active(st.use_multimon)
         self.smart_sizing.set_active(st.smart_sizing)
+        c.combo_set(self.scale_factor, st.desktopscalefactor or 100)
+        self.dynamic_resolution.set_active(st.dynamic_resolution)
         c.combo_set(self.bpp, st.session_bpp)
         self.connection_bar.set_active(st.display_connection_bar)
         self.pin_bar.set_active(st.pin_connection_bar)
@@ -109,6 +145,8 @@ class DisplayTab(Gtk.Box):
             st.desktopwidth, st.desktopheight = _STEPS[index]
         st.use_multimon = self.multimon.get_active()
         st.smart_sizing = self.smart_sizing.get_active()
+        st.desktopscalefactor = c.combo_get(self.scale_factor, 100)
+        st.dynamic_resolution = self.dynamic_resolution.get_active()
         st.session_bpp = c.combo_get(self.bpp, 32)
         st.display_connection_bar = self.connection_bar.get_active()
         st.pin_connection_bar = self.pin_bar.get_active()

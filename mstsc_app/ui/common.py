@@ -6,12 +6,41 @@ vào" như Win32, nên :func:`group` dựng lại bằng Gtk.Frame + label in đ
 
 from __future__ import annotations
 
+import os
+
 from gi.repository import Gtk
 
 # Khoảng cách chuẩn, chọn cho gần tỉ lệ của hộp thoại Windows.
 SPACING = 6
 MARGIN = 12
 INDENT = 12
+
+# Tên biểu tượng ứng dụng, khớp với Icon= trong file .desktop.
+APP_ICON = "com.vietis.mstsc"
+
+
+def apply_window_icon(window: Gtk.Window) -> None:
+    """Đặt biểu tượng riêng của ứng dụng cho cửa sổ.
+
+    Cài rồi thì biểu tượng đã nằm trong theme hicolor nên gọi theo tên là đủ.
+    Chạy thẳng từ mã nguồn thì chưa có trong theme, lúc đó nạp trực tiếp file
+    SVG trong ``packaging/icons``. Không có cả hai thì lùi về biểu tượng chung
+    của theme để cửa sổ không bị trống.
+    """
+    theme = Gtk.IconTheme.get_default()
+    if theme is not None and theme.has_icon(APP_ICON):
+        window.set_icon_name(APP_ICON)
+        return
+
+    repo_root = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+    path = os.path.join(repo_root, "packaging", "icons", f"{APP_ICON}.svg")
+    if os.path.isfile(path):
+        try:
+            window.set_icon_from_file(path)
+            return
+        except Exception:
+            pass
+    window.set_icon_name("preferences-desktop-remote-desktop")
 
 
 def group(title: str, child: Gtk.Widget) -> Gtk.Frame:
@@ -125,6 +154,29 @@ def right_aligned(*widgets: Gtk.Widget) -> Gtk.Box:
     for w in reversed(widgets[:-1]):
         box.pack_end(w, False, False, 0)
     return box
+
+
+def app_image(pixel_size: int = 48) -> Gtk.Image:
+    """Ảnh biểu tượng ứng dụng, dùng cho phần đầu hộp thoại."""
+    theme = Gtk.IconTheme.get_default()
+    if theme is not None and theme.has_icon(APP_ICON):
+        image = Gtk.Image.new_from_icon_name(APP_ICON, Gtk.IconSize.DIALOG)
+        image.set_pixel_size(pixel_size)
+        return image
+
+    repo_root = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+    path = os.path.join(repo_root, "packaging", "icons", f"{APP_ICON}.svg")
+    if os.path.isfile(path):
+        try:
+            from gi.repository import GdkPixbuf
+
+            pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_size(
+                path, pixel_size, pixel_size
+            )
+            return Gtk.Image.new_from_pixbuf(pixbuf)
+        except Exception:
+            pass
+    return icon("preferences-desktop-remote-desktop")
 
 
 def icon(name: str, size=Gtk.IconSize.DIALOG) -> Gtk.Image:

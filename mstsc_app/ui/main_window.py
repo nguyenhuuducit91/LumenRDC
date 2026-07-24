@@ -49,7 +49,7 @@ class MainWindow(Gtk.ApplicationWindow):
 
         self.set_resizable(True)
         self.set_default_size(*COLLAPSED_SIZE)
-        self.set_icon_name("preferences-desktop-remote-desktop")
+        c.apply_window_icon(self)
         self._apply_style_classes()
 
         root = c.vbox(spacing=0)
@@ -104,7 +104,7 @@ class MainWindow(Gtk.ApplicationWindow):
 
     def _build_header(self) -> Gtk.Widget:
         box = c.hbox(spacing=c.MARGIN, margin=c.MARGIN)
-        box.pack_start(c.icon("preferences-desktop-remote-desktop"), False, False, 0)
+        box.pack_start(c.app_image(48), False, False, 0)
         title = Gtk.Label()
         title.set_markup(
             "<span size='large'>Remote Desktop</span>\n"

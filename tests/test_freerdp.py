@@ -89,6 +89,22 @@ class MappingTest(unittest.TestCase):
         self.assertNotIn("+smart-sizing", args)
         self.assertIn("+smart-sizing", build(smart_sizing=True))
 
+    def test_desktop_scale_factor(self):
+        """Tỷ lệ DPI: /scale làm tròn về nấc hợp lệ, /scale-desktop giữ đúng."""
+        self.assertFalse([a for a in build() if "scale" in a])          # 100% -> không phát
+        self.assertFalse([a for a in build(desktopscalefactor=100) if "scale" in a])
+
+        args = build(desktopscalefactor=150)
+        self.assertIn("/scale-desktop:150", args)                        # giữ nguyên 150
+        self.assertIn("/scale:140", args)                                # làm tròn tới nấc gần nhất
+
+        args = build(desktopscalefactor=200)
+        self.assertIn("/scale-desktop:200", args)
+        self.assertIn("/scale:180", args)
+
+        # /scale-desktop chỉ nhận 100..500 nên phải kẹp lại.
+        self.assertIn("/scale-desktop:500", build(desktopscalefactor=900))
+
     def test_connection_bar(self):
         self.assertIn(
             "/floatbar:sticky:on,default:visible,show:fullscreen",

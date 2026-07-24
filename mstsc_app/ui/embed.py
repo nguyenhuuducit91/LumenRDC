@@ -153,7 +153,9 @@ class SessionWindow(Gtk.Window):
         if application is not None:
             self.set_application(application)
         self.set_default_size(1024, 768)
-        self.set_icon_name("preferences-desktop-remote-desktop")
+        from . import common as c
+
+        c.apply_window_icon(self)
         self.get_style_context().add_class("mstsc")
         self._on_disconnect = on_disconnect
 
