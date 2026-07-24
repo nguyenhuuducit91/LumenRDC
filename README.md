@@ -18,7 +18,7 @@ is everything else.
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Made in Vietnam](https://img.shields.io/badge/made%20in-Vietnam%20%F0%9F%87%BB%F0%9F%87%B3-red)
 
-<img src="docs/img/02-display.png" alt="mstsc for Linux — Display tab" width="620" />
+<img src="docs/img/01-connect.png" alt="mstsc for Linux — the connect dialog" width="560" />
 
 </div>
 
@@ -130,17 +130,23 @@ it? That step is skipped.
 
 ## 📸 Screenshots
 
-| Connect | General | About |
+**Show Options** opens the same five tabs as on Windows, plus an About page.
+
+| General | Display | Local Resources |
 | --- | --- | --- |
-| <img src="docs/img/01-connect.png" width="270" /> | <img src="docs/img/03-general.png" width="270" /> | <img src="docs/img/04-about.png" width="270" /> |
+| <img src="docs/img/01-connect.png" width="260" /> | <img src="docs/img/02-display.png" width="260" /> | <img src="docs/img/03-local-resources.png" width="260" /> |
+
+| Experience | Advanced | About |
+| --- | --- | --- |
+| <img src="docs/img/04-experience.png" width="260" /> | <img src="docs/img/05-advanced.png" width="260" /> | <img src="docs/img/06-about.png" width="260" /> |
 
 The connection bar, drawn by the app rather than by FreeRDP:
 
-<img src="docs/img/05-connection-bar.png" alt="Connection bar" width="540" />
+<img src="docs/img/07-connection-bar.png" alt="Connection bar" width="540" />
 
 A dark desktop gets a dark app:
 
-<img src="docs/img/06-dark.png" alt="Dark theme" width="420" />
+<img src="docs/img/08-dark.png" alt="Dark theme" width="420" />
 
 ---
 
