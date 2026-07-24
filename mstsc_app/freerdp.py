@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
 
 from . import settings as S
 from .settings import Settings
@@ -55,6 +56,55 @@ def is_available() -> bool:
         return True
     except FreeRdpNotFound:
         return False
+
+
+# --------------------------------------------------------------------------
+# Dò khả năng của bản FreeRDP đang cài
+# --------------------------------------------------------------------------
+#
+# Vài kênh chuyển tiếp (camera, restricted-admin...) chỉ có ở một số bản
+# FreeRDP. Thay vì đoán, ta đọc bảng trợ giúp của đúng binary trên máy rồi bật
+# tính năng theo đó. Nhờ vậy UI hiển thị trung thực: cờ nào bản đang cài không
+# có thì vô hiệu hoá kèm giải thích, thay vì cho bấm rồi lặng lẽ không tác dụng.
+
+_help_cache: dict[str, str] = {}
+
+
+def _help_text(binary: str) -> str:
+    """Bảng trợ giúp của binary (đã gộp stdout+stderr), có nhớ đệm."""
+    if binary not in _help_cache:
+        text = ""
+        for flag in ("/help", "--help"):
+            try:
+                proc = subprocess.run(
+                    [binary, flag], capture_output=True, text=True, timeout=10
+                )
+                text = proc.stdout + proc.stderr
+                if text.strip():
+                    break
+            except (OSError, subprocess.SubprocessError):
+                continue
+        _help_cache[binary] = text
+    return _help_cache[binary]
+
+
+def supports(flag: str, binary: str | None = None) -> bool:
+    """Bản FreeRDP đang cài có cờ ``/<flag>`` không.
+
+    ``flag`` là tên cờ không kèm dấu (ví dụ ``"camera"``). Không có FreeRDP,
+    hoặc không đọc được trợ giúp, thì trả về False — phía gọi phải coi tính năng
+    là không khả dụng.
+    """
+    if binary is None:
+        try:
+            binary, _kind = find_binary()
+        except FreeRdpNotFound:
+            return False
+    text = _help_text(binary)
+    if not text:
+        return False
+    # FreeRDP liệt kê cờ dạng "/camera", một số cờ bật/tắt dạng "camera:...".
+    return f"/{flag}" in text or f" {flag}:" in text or f" {flag} " in text
 
 
 # --------------------------------------------------------------------------
@@ -212,9 +262,12 @@ def build_args(
         a.append("/smartcard")
     if st.redirectcomports:
         a.append("/serial")
-    # camerastoredirect: FreeRDP 3.30 không có cờ dòng lệnh nào bật kênh
-    # [MS-RDPECAM] (đã dò cả /camera, +camera, /rdpecam — đều bị từ chối), nên
-    # khoá này chỉ được giữ nguyên trong .rdp chứ chưa chuyển thành tham số.
+    # camerastoredirect: chuyển tiếp camera [MS-RDPECAM] chỉ có ở FreeRDP mới.
+    # Chỉ phát cờ khi binary thực sự có /camera (dò qua supports()); bản cũ thì
+    # khoá vẫn được giữ nguyên trong .rdp để round-trip, còn UI vô hiệu hoá ô
+    # tương ứng kèm giải thích.
+    if st.camerastoredirect.strip() and supports("camera"):
+        a.append("/camera")
     a.extend(_drive_args(st.drives))
 
     # ------------------------------------------------------------ trải nghiệm
@@ -246,6 +299,10 @@ def build_args(
         a.append("-nego")
     if st.administrative_session:
         a.append("/admin")
+    # /restrictedAdmin của mstsc: FreeRDP có /restricted-admin tương đương. Chỉ
+    # phát khi binary có cờ này (bản cũ không có) để tránh làm hỏng dòng lệnh.
+    if st.restricted_admin and supports("restricted-admin"):
+        a.append("/restricted-admin")
 
     # ------------------------------------------------------------- gateway
     if st.gateway_enabled:

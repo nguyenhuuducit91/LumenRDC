@@ -1,0 +1,185 @@
+/*
+ * style.css — ép metric và màu của cửa sổ cho gần với Remote Desktop
+ * Connection trên Windows 11.
+ *
+ * Chỉ nạp khi biến môi trường MSTSC_NATIVE_THEME KHÔNG bật (xem app.py).
+ * Ưu tiên nạp là STYLE_PROVIDER_PRIORITY_APPLICATION nên vẫn thấp hơn CSS do
+ * người dùng đặt tay, và không đụng tới theme của các ứng dụng khác.
+ *
+ * Font: mstsc dùng Segoe UI 9pt. Trên Linux thường không có Segoe UI; ta khai
+ * báo cả chuỗi fallback metric-compatible (Selawik — MIT) rồi tới Noto Sans /
+ * Cantarell. Cài `fonts-selawik` để giống gần như tuyệt đối.
+ */
+
+/* Toàn bộ cửa sổ ứng dụng: nền xám sáng của hộp thoại Windows 11, font hệ
+ * thống 9pt-equivalent (~12px). */
+window.mstsc,
+window.mstsc .background {
+    background-color: #f3f3f3;
+    color: #1a1a1a;
+    font-family: "Segoe UI", "Selawik", "Noto Sans", "Cantarell", sans-serif;
+    font-size: 12px;
+}
+
+/* Ô nhập và combo: nền trắng, viền mảnh, bo góc nhẹ đúng kiểu Win11. */
+window.mstsc entry,
+window.mstsc combobox entry {
+    background-color: #ffffff;
+    color: #1a1a1a;
+    border: 1px solid #d0d0d0;
+    border-radius: 4px;
+    padding: 3px 6px;
+    min-height: 22px;
+}
+
+window.mstsc entry:focus,
+window.mstsc combobox entry:focus {
+    border-color: #0067c0;      /* accent xanh Windows 11 */
+}
+
+/* Nút thường: cao ~23px, bo góc, nền xám nhạt. */
+window.mstsc button {
+    border-radius: 4px;
+    padding: 3px 12px;
+    min-height: 23px;
+    min-width: 75px;
+    background-image: none;
+    background-color: #fbfbfb;
+    border: 1px solid #d0d0d0;
+    color: #1a1a1a;
+}
+
+window.mstsc button:hover {
+    background-color: #f0f6fc;
+    border-color: #c0dcf0;
+}
+
+window.mstsc button:active {
+    background-color: #e5f1fb;
+}
+
+window.mstsc button:disabled {
+    color: #a0a0a0;
+    background-color: #f5f5f5;
+}
+
+/* Nút Kết nối (suggested-action): nền xanh accent, chữ trắng. */
+window.mstsc button.suggested-action {
+    background-color: #0067c0;
+    background-image: none;
+    border-color: #0067c0;
+    color: #ffffff;
+}
+
+window.mstsc button.suggested-action:hover {
+    background-color: #0078d4;
+    border-color: #0078d4;
+}
+
+window.mstsc button.suggested-action:active {
+    background-color: #005ba1;
+}
+
+/* Nút toggle "Hiện/Ẩn tuỳ chọn": phẳng, giống một liên kết hơn là nút. */
+window.mstsc togglebutton {
+    border-radius: 4px;
+    min-height: 23px;
+    padding: 3px 8px;
+}
+
+/* Tiêu đề group-box (Gtk.Frame label): đậm, hơi xanh đậm như Win11. */
+window.mstsc frame > label {
+    color: #003a66;
+    font-weight: bold;
+    margin-bottom: 2px;
+}
+
+window.mstsc frame > border {
+    border: 1px solid #e0e0e0;
+    border-radius: 6px;
+}
+
+/* Notebook (5 tab): thanh tab liền mạch với nội dung, tab đang chọn nổi lên. */
+window.mstsc notebook > header {
+    background-color: #f3f3f3;
+}
+
+window.mstsc notebook > header > tabs > tab {
+    padding: 4px 12px;
+    min-height: 24px;
+    background-color: transparent;
+    border-radius: 4px 4px 0 0;
+}
+
+window.mstsc notebook > header > tabs > tab:checked {
+    background-color: #ffffff;
+    border: 1px solid #e0e0e0;
+    border-bottom-color: #ffffff;
+}
+
+/* Tiêu đề lớn "Remote Desktop / Connection" ở đầu cửa sổ. */
+window.mstsc .mstsc-title {
+    color: #003a66;
+}
+
+/* Dòng chú thích chữ nhỏ, mờ. */
+window.mstsc .dim-label {
+    color: #6a6a6a;
+}
+
+/* Thanh kết nối của cửa sổ phiên nhúng (chế độ MSTSC_EMBED): dải xanh đậm ở
+ * đỉnh, giống connection bar của mstsc. */
+.mstsc-connection-bar {
+    background-color: #0067c0;
+    color: #ffffff;
+}
+
+.mstsc-connection-bar label {
+    color: #ffffff;
+    font-weight: bold;
+}
+
+.mstsc-connection-bar button {
+    color: #ffffff;
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    min-width: 0;
+}
+
+.mstsc-connection-bar button:hover {
+    background-color: #1a78c8;
+}
+
+/* -------------------------------------------------------------------------
+ * Biến thể tối: khi người dùng chạy GTK theme tối, giữ độ tương phản đọc được
+ * thay vì ép nền trắng chói. Windows 11 mstsc không có dark mode thật, nhưng ta
+ * lịch sự với desktop tối của Linux.
+ * ------------------------------------------------------------------------- */
+window.mstsc.dark,
+window.mstsc.dark .background {
+    background-color: #202020;
+    color: #eaeaea;
+}
+
+window.mstsc.dark entry,
+window.mstsc.dark combobox entry {
+    background-color: #2b2b2b;
+    color: #eaeaea;
+    border-color: #3a3a3a;
+}
+
+window.mstsc.dark button {
+    background-color: #2d2d2d;
+    color: #eaeaea;
+    border-color: #3a3a3a;
+}
+
+window.mstsc.dark frame > label,
+window.mstsc.dark .mstsc-title {
+    color: #4cc2ff;
+}
+
+window.mstsc.dark .dim-label {
+    color: #9a9a9a;
+}

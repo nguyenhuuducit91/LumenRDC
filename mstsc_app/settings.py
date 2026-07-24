@@ -202,6 +202,10 @@ class Settings:
         # bộ nhớ cho phiên hiện tại, lưu lâu dài thì dùng module creds.
         self.password: str | None = None
         self.save_credentials = False
+        # Chế độ Restricted Admin (/restrictedAdmin của mstsc): không đăng
+        # nhập bằng mật khẩu tới máy đích. mstsc chỉ bật qua dòng lệnh, không có
+        # khoá .rdp chuẩn, nên đây là cờ tạm trong phiên chứ không ghi ra file.
+        self.restricted_admin = False
 
     @classmethod
     def new_default(cls) -> "Settings":

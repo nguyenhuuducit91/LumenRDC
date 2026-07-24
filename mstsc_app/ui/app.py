@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 
-from gi.repository import Gio, GLib, Gtk
+from gi.repository import Gdk, Gio, GLib, Gtk
 
 from .. import APP_ID, APP_NAME, config, creds
 from ..cli import Options
@@ -44,6 +44,32 @@ class Application(Gtk.Application):
         Gtk.Application.do_startup(self)
         GLib.set_application_name(APP_NAME)
         GLib.set_prgname("mstsc")
+        _install_css()
+
+
+def _install_css() -> None:
+    """Nạp style.css để ép metric giống Windows 11.
+
+    Bỏ qua nếu MSTSC_NATIVE_THEME được đặt (giữ nguyên giao diện GTK gốc) hoặc
+    nếu không có màn hình (chạy test headless). Provider dùng mức APPLICATION
+    nên vẫn thấp hơn CSS người dùng đặt tay và không đụng ứng dụng khác.
+    """
+    if os.environ.get("MSTSC_NATIVE_THEME"):
+        return
+    screen = Gdk.Screen.get_default()
+    if screen is None:
+        return
+    css_path = os.path.join(os.path.dirname(__file__), "style.css")
+    if not os.path.isfile(css_path):
+        return
+    provider = Gtk.CssProvider()
+    try:
+        provider.load_from_path(css_path)
+    except GLib.Error:
+        return
+    Gtk.StyleContext.add_provider_for_screen(
+        screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+    )
 
 
 def _initial_settings(opts: Options) -> tuple[Settings, str | None]:
@@ -95,6 +121,8 @@ def _apply_overrides(st: Settings, opts: Options) -> None:
         st.rdp.set_bool("span monitors", True)
     if opts.admin:
         st.administrative_session = True
+    if opts.restricted_admin:
+        st.restricted_admin = True
     if opts.prompt:
         st.prompt_for_credentials = True
         st.password = None

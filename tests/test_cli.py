@@ -36,8 +36,10 @@ class ParseTest(unittest.TestCase):
         self.assertTrue(opts.fullscreen and opts.span and opts.multimon)
         self.assertTrue(opts.admin and opts.prompt and opts.public)
 
-    def test_restricted_admin_is_accepted_but_inert(self):
-        self.assertFalse(cli.parse(["/restrictedAdmin"]).prompt)
+    def test_restricted_admin(self):
+        opts = cli.parse(["/restrictedAdmin"])
+        self.assertTrue(opts.restricted_admin)
+        self.assertFalse(opts.prompt)              # không nhầm với /prompt
 
     def test_file_argument(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -94,6 +96,9 @@ class OverrideTest(unittest.TestCase):
         self.assertTrue(st.administrative_session)
         self.assertTrue(st.use_multimon)
         self.assertTrue(st.rdp.get_bool("span monitors"))
+
+    def test_restricted_admin_override(self):
+        self.assertTrue(self._apply(["/restrictedAdmin"]).restricted_admin)
 
     def test_prompt_drops_saved_password(self):
         from mstsc_app.settings import Settings

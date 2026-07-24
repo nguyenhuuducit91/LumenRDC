@@ -195,9 +195,9 @@ Phase 1 → Phase 2 → chạy thử thật (verification 1–5) → Phase 3 →
 | Phase | Trạng thái |
 |---|---|
 | 1 — Nền tảng | ✅ `rdpfile` / `settings` / `freerdp` / `creds` / `certs` / `session` / `cli` |
-| 2 — GUI clone | ✅ cửa sổ thu gọn ⇄ 5 tab, dialog credential/certificate/gateway/thiết bị. Chưa có `style.css` ép metric Windows |
+| 2 — GUI clone | ✅ cửa sổ thu gọn ⇄ 5 tab, dialog credential/certificate/gateway/thiết bị. ✅ `style.css` ép metric/màu Windows 11 (`mstsc_app/ui/style.css`, nạp trong `ui/app.py`, tắt bằng `MSTSC_NATIVE_THEME=1`, có biến thể tối) |
 | 3 — Tích hợp hệ thống | ✅ launcher `mstsc`, `.desktop`, biểu tượng, MIME `application/x-rdp`, `install.sh` cài vào `~/.local` không cần sudo |
-| 4 — Nhúng phiên | ⏸ chưa làm; `build_args` đã sẵn tham số `parent_window` |
+| 4 — Nhúng phiên | 🧪 khung nhúng opt-in (`MSTSC_EMBED=1`): `ui/embed.py` — ép `GDK_BACKEND=x11`, `Gtk.Socket` lấy XID → `/parent-window`, cửa sổ phiên có thanh kết nối tự vẽ (tên máy + thu nhỏ + ngắt), tự fallback về cửa sổ rời khi không phải X11/không lấy được XID. Đã verify plumbing (XID + ngắt) dưới XWayland; phiên trực tiếp cần FreeRDP + máy chủ thật (mục B). Chưa có: nhiều phiên trong tab, tinh chỉnh HiDPI/hiệu năng |
 
 Khác với bản kế hoạch: chuỗi hiển thị trong GUI là **tiếng Việt**, chỉ phần mô tả
 format `.rdp` giữ nguyên tiếng Anh của Microsoft. Không có `strings.py`.
@@ -208,10 +208,12 @@ format `.rdp` giữ nguyên tiếng Anh của Microsoft. Không có `strings.py`
 |---|---|---|
 | 1 | Round-trip `.rdp` | ✅ tự động (`tests/test_rdpfile.py`) — mọi encoding, giữ khoá lạ và blob `password 51`, ghi ra UTF-16LE+BOM/CRLF đúng thứ tự khoá |
 | 2 | Ánh xạ argv | ✅ tự động (`tests/test_freerdp.py`) — bảng ánh xạ + đưa argv cho `xfreerdp3` phân tích. Đã bắt được một lỗi thật: FreeRDP 3.30 không có cờ `/camera` |
-| 3 | Kết nối thật tới máy Windows | ⏳ **cần bạn cung cấp host/user** |
+| 3 | Kết nối thật tới máy Windows | ⏳ **cần bạn cung cấp host/user** (gồm cả phiên nhúng `MSTSC_EMBED=1`) |
 | 4 | Mật khẩu không lọt ra `ps` | ✅ tự động (`tests/test_session.py`) — đọc `/proc/<pid>/cmdline` của tiến trình con, cả nhánh FreeRDP 3 lẫn 2 |
 | 5 | Credential trong keyring | ⏳ cần chạy tay với keyring đang mở |
-| 6 | So ảnh chụp từng tab với mstsc | ⏳ chưa làm |
+| 6 | So ảnh chụp từng tab với mstsc | ⏳ chưa làm (style.css đã xong, còn bước chụp đối chiếu) |
+| 7 | Plumbing nhúng phiên (XID + ngắt) dưới XWayland | ✅ thủ công — `MSTSC_EMBED=1 GDK_BACKEND=x11`, `Gtk.Socket` cho XID hợp lệ, nút ngắt gọi đúng callback |
+| 8 | Ánh xạ capability camera/restricted-admin | ✅ tự động (`tests/test_freerdp.py::SupportsTest` + `_capabilities`) |
 
 Việc cài đặt lên máy (`packaging/install.sh`) **chưa chạy** — nó đổi kiểu MIME
 của `*.rdp` trên toàn máy nên để bạn tự quyết. Đã thử đầy đủ với `--prefix` vào

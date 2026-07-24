@@ -23,6 +23,14 @@ mstsc trên Windows theo cả hai chiều.
 tiên vì chỉ nó hỗ trợ `/parent-window`, và nó chạy tốt trên Wayland qua
 XWayland. Muốn chỉ định binary khác thì đặt biến môi trường `MSTSC_FREERDP`.
 
+### Biến môi trường
+
+| Biến | Tác dụng |
+|---|---|
+| `MSTSC_FREERDP` | Đường dẫn binary FreeRDP muốn dùng, bỏ qua bước tự dò |
+| `MSTSC_NATIVE_THEME=1` | Giữ giao diện GTK gốc, không nạp `style.css` ép metric Windows |
+| `MSTSC_EMBED=1` | Bật chế độ nhúng phiên (thử nghiệm): phiên hiển thị trong cửa sổ của app kèm thanh kết nối tự vẽ. Cần X11/XWayland; tự lùi về cửa sổ rời nếu không lấy được XID |
+
 ## Chạy
 
 ```sh
@@ -138,10 +146,12 @@ mstsc_app/
   config.py     thư mục cấu hình, danh sách MRU
   cli.py        tham số dòng lệnh kiểu mstsc
   ui/
-    app.py         Gtk.Application, dựng Settings ban đầu
+    app.py         Gtk.Application, dựng Settings ban đầu, nạp style.css
     main_window.py cửa sổ chính và luồng kết nối
     dialogs.py     âm thanh, thiết bị, gateway, đăng nhập, chứng chỉ
+    embed.py       chế độ nhúng phiên (MSTSC_EMBED): Gtk.Socket + thanh kết nối
     common.py      tiện ích layout kiểu hộp thoại Windows
+    style.css      ép metric/màu giống Windows 11 (tắt bằng MSTSC_NATIVE_THEME)
     tabs/          năm tab
 packaging/      .desktop, kiểu MIME, biểu tượng, install.sh
 tests/          test tự động
@@ -176,11 +186,16 @@ redirect ổ đĩa, âm thanh, nhiều màn hình, tự kết nối lại khi r�
 
 ## Những chỗ chưa làm
 
-- `/restrictedAdmin` nhận cho khỏi báo lỗi nhưng không có tác dụng — FreeRDP
-  không có tuỳ chọn tương ứng.
-- Chuyển tiếp vị trí, thiết bị POS và camera (`camerastoredirect`) đọc/ghi được
-  trong `.rdp` nhưng chưa dịch sang tham số FreeRDP: FreeRDP 3.30 không có cờ
-  dòng lệnh nào bật kênh camera [MS-RDPECAM].
+- Chuyển tiếp **camera** (`camerastoredirect`) và **`/restrictedAdmin`** giờ
+  được dò khả năng lúc chạy: nếu bản FreeRDP đang cài có cờ `/camera` /
+  `/restricted-admin` thì ứng dụng phát cờ tương ứng, còn không thì giữ nguyên
+  giá trị trong `.rdp` (round-trip) và **vô hiệu hoá ô tương ứng trong UI kèm
+  giải thích** thay vì cho bấm rồi lặng lẽ không tác dụng. Xem
+  `freerdp.supports()`.
+- Chuyển tiếp **vị trí** (`redirectlocation`) và **thiết bị POS**
+  (`redirectposdevices`) vẫn chỉ đọc/ghi trong `.rdp`, chưa có ô riêng trong UI
+  nên không có nút "bấm được nhưng vô tác dụng"; FreeRDP chưa có cờ ổn định để
+  nối.
 - Chưa nhúng phiên vào cửa sổ ứng dụng: FreeRDP mở cửa sổ riêng, có thanh kết
   nối của chính nó. `freerdp.build_args` đã sẵn tham số `parent_window` cho việc
   này.

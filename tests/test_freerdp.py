@@ -10,8 +10,10 @@ Hai lớp kiểm tra:
 
 from __future__ import annotations
 
+import contextlib
 import subprocess
 import unittest
+from unittest import mock
 
 from mstsc_app import freerdp
 from mstsc_app import settings as S
@@ -25,6 +27,18 @@ def build(**changes) -> list[str]:
     for name, value in changes.items():
         setattr(st, name, value)
     return freerdp.build_args(st)
+
+
+@contextlib.contextmanager
+def _capabilities(*, camera: bool = False, restricted_admin: bool = False):
+    """Giả lập freerdp.supports() để test không phụ thuộc binary trên máy."""
+    enabled = set()
+    if camera:
+        enabled.add("camera")
+    if restricted_admin:
+        enabled.add("restricted-admin")
+    with mock.patch.object(freerdp, "supports", lambda flag, binary=None: flag in enabled):
+        yield
 
 
 class MappingTest(unittest.TestCase):
@@ -132,13 +146,31 @@ class MappingTest(unittest.TestCase):
             self.assertIn(flag, args)
         self.assertNotIn("/printer", build(redirectprinters=False))
 
-    def test_camera_is_kept_in_the_file_but_not_passed_on(self):
-        """FreeRDP 3.30 chưa có cờ nào bật [MS-RDPECAM]; khoá vẫn phải còn."""
+    def test_camera_only_when_binary_supports_it(self):
+        """Camera chỉ sinh cờ khi FreeRDP có /camera; khoá luôn được giữ."""
         st = Settings.new_default()
         st.full_address = "pc"
         st.camerastoredirect = "*"
-        self.assertFalse([a for a in freerdp.build_args(st) if "camera" in a])
+
+        with _capabilities(camera=False):
+            self.assertFalse([a for a in freerdp.build_args(st) if "camera" in a])
+        with _capabilities(camera=True):
+            self.assertIn("/camera", freerdp.build_args(st))
+        # Round-trip: dù có phát cờ hay không, khoá trong .rdp vẫn nguyên vẹn.
         self.assertEqual(st.rdp.get_str("camerastoredirect"), "*")
+
+    def test_camera_off_never_emits(self):
+        with _capabilities(camera=True):
+            self.assertFalse([a for a in build() if "camera" in a])
+
+    def test_restricted_admin_only_when_supported(self):
+        st = Settings.new_default()
+        st.full_address = "pc"
+        st.restricted_admin = True
+        with _capabilities():                        # cờ không có trong help
+            self.assertNotIn("/restricted-admin", freerdp.build_args(st))
+        with _capabilities(restricted_admin=True):
+            self.assertIn("/restricted-admin", freerdp.build_args(st))
 
     def test_drive_redirection(self):
         args = build(drivestoredirect="*")
@@ -259,6 +291,34 @@ class MappingTest(unittest.TestCase):
         self.assertIn("name:WordPad", app[0])
         self.assertIn("cmd:/x", app[0])
         self.assertFalse([a for a in args if a.startswith("/shell")])
+
+
+class SupportsTest(unittest.TestCase):
+    """freerdp.supports() đọc bảng trợ giúp của binary để biết cờ nào có."""
+
+    HELP = (
+        "  /camera:[device:<dev>]    Redirect camera devices\n"
+        "  /admin                    Admin (console) session\n"
+        "  /restricted-admin         Restricted admin mode\n"
+    )
+
+    def setUp(self):
+        freerdp._help_cache.clear()
+        self.addCleanup(freerdp._help_cache.clear)
+
+    def test_reads_flags_from_help(self):
+        freerdp._help_cache["/fake/xfreerdp3"] = self.HELP
+        self.assertTrue(freerdp.supports("camera", "/fake/xfreerdp3"))
+        self.assertTrue(freerdp.supports("restricted-admin", "/fake/xfreerdp3"))
+        self.assertFalse(freerdp.supports("teleport", "/fake/xfreerdp3"))
+
+    def test_empty_help_means_unsupported(self):
+        freerdp._help_cache["/fake/xfreerdp3"] = ""
+        self.assertFalse(freerdp.supports("camera", "/fake/xfreerdp3"))
+
+    def test_no_binary_means_unsupported(self):
+        with mock.patch.object(freerdp, "find_binary", side_effect=freerdp.FreeRdpNotFound):
+            self.assertFalse(freerdp.supports("camera"))
 
 
 @unittest.skipUnless(freerdp.is_available(), "chưa cài FreeRDP")

@@ -11,6 +11,7 @@ import os
 
 from gi.repository import Gtk
 
+from .. import freerdp
 from .. import settings as S
 from ..certs import ServerCert
 from ..settings import Settings
@@ -151,6 +152,16 @@ class DevicesDialog(_SettingsDialog):
         self.smartcards.set_active(settings.redirectsmartcards)
         self.ports.set_active(settings.redirectcomports)
         self.cameras.set_active(settings.camerastoredirect.strip() == "*")
+
+        # Chuyển tiếp camera chỉ có ở FreeRDP mới. Bản đang cài không hỗ trợ thì
+        # vẫn giữ giá trị trong .rdp (round-trip) nhưng vô hiệu hoá ô, kèm giải
+        # thích, để không cho bấm rồi lặng lẽ không tác dụng.
+        if not freerdp.supports("camera"):
+            self.cameras.set_sensitive(False)
+            self.cameras.set_tooltip_text(
+                "Bản FreeRDP đang cài chưa hỗ trợ chuyển tiếp camera. "
+                "Giá trị vẫn được giữ trong file .rdp khi lưu."
+            )
 
         # ------------------------------------------------------------ ổ đĩa
         drives = c.vbox()

@@ -38,6 +38,11 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
 
+    # Chế độ nhúng (MSTSC_EMBED) cần X11: ép backend trước khi GTK mở display.
+    from .ui import embed
+
+    embed.force_x11_if_requested()
+
     from .ui.app import Application
 
     # Gtk.Application tự phân tích argv theo kiểu GNU và sẽ báo lỗi với cú

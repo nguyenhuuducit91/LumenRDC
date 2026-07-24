@@ -22,6 +22,7 @@ Cách dùng: mstsc [<file kết nối>] [/v:<máy chủ[:cổng]>] [tuỳ chọn
   /span            trải phiên qua nhiều màn hình xếp ngang nhau
   /multimon        dùng toàn bộ màn hình cho phiên
   /admin           kết nối tới phiên quản trị của máy chủ
+  /restrictedAdmin kết nối ở chế độ Restricted Admin (không gửi mật khẩu)
   /prompt          luôn hỏi lại thông tin đăng nhập
   /public          chế độ công cộng: không lưu mật khẩu và lịch sử
   /edit <file>     mở file .rdp để chỉnh sửa, không kết nối
@@ -43,6 +44,7 @@ class Options:
     span: bool = False                  # /span
     multimon: bool = False              # /multimon
     admin: bool = False                 # /admin
+    restricted_admin: bool = False      # /restrictedAdmin
     prompt: bool = False                # /prompt
     public: bool = False                # /public
     edit: bool = False                  # /edit
@@ -105,10 +107,12 @@ def parse(argv: list[str]) -> Options:
             opts.multimon = True
         elif name == "admin":
             opts.admin = True
-        elif name in ("prompt", "restrictedadmin"):
-            # /restrictedAdmin không dịch được sang FreeRDP; nhận cho khỏi lỗi
-            # nhưng chỉ /prompt là có tác dụng.
-            opts.prompt = name == "prompt"
+        elif name == "prompt":
+            opts.prompt = True
+        elif name == "restrictedadmin":
+            # /restrictedAdmin: nối sang /restricted-admin của FreeRDP nếu bản
+            # đang cài có cờ này (freerdp.build_args tự dò).
+            opts.restricted_admin = True
         elif name == "public":
             opts.public = True
         elif name == "edit":

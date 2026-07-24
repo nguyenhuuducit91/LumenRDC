@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 import threading
 
-from gi.repository import GLib, Gtk
+from gi.repository import Gdk, GLib, Gtk
 
 from .. import APP_NAME, certs, config, creds, freerdp
 from .. import settings as S
@@ -18,6 +18,7 @@ from ..session import Session
 from ..settings import Settings, default_rdp_dir
 from . import common as c
 from . import dialogs
+from . import embed
 from .tabs import (
     AdvancedTab,
     DisplayTab,
@@ -41,6 +42,7 @@ class MainWindow(Gtk.ApplicationWindow):
         super().__init__(application=application, title=APP_NAME)
         self.settings = settings or Settings.new_default()
         self.session: Session | None = None
+        self._session_window = None      # cửa sổ phiên nhúng (chế độ MSTSC_EMBED)
         # Chế độ /public: không đụng tới keyring lẫn lịch sử máy đã kết nối.
         self.public = public
         self._connecting = False
@@ -48,6 +50,7 @@ class MainWindow(Gtk.ApplicationWindow):
         self.set_resizable(True)
         self.set_default_size(*COLLAPSED_SIZE)
         self.set_icon_name("preferences-desktop-remote-desktop")
+        self._apply_style_classes()
 
         root = c.vbox(spacing=0)
         self.add(root)
@@ -83,9 +86,20 @@ class MainWindow(Gtk.ApplicationWindow):
         root.pack_start(self._build_actions(), False, False, 0)
 
         self.connect("delete-event", self._on_delete)
+        self.connect("key-press-event", self._on_key_press)
         self.simple.load(self.settings)
 
     # ------------------------------------------------------------------ dựng UI
+
+    def _apply_style_classes(self) -> None:
+        """Đánh dấu cửa sổ để style.css nhận diện; thêm .dark nếu theme tối."""
+        ctx = self.get_style_context()
+        ctx.add_class("mstsc")
+        gtk_settings = Gtk.Settings.get_default()
+        if gtk_settings is not None and gtk_settings.get_property(
+            "gtk-application-prefer-dark-theme"
+        ):
+            ctx.add_class("dark")
 
     def _build_header(self) -> Gtk.Widget:
         box = c.hbox(spacing=c.MARGIN, margin=c.MARGIN)
@@ -96,6 +110,7 @@ class MainWindow(Gtk.ApplicationWindow):
             "<span size='x-large' weight='bold'>Connection</span>"
         )
         title.set_xalign(0.0)
+        title.get_style_context().add_class("mstsc-title")
         box.pack_start(title, True, True, 0)
         return box
 
@@ -432,16 +447,24 @@ class MainWindow(Gtk.ApplicationWindow):
             config.add_recent(st.full_address)
             self._save_default_rdp()
 
+        # Chế độ nhúng: mở cửa sổ phiên riêng của app, lấy XID rồi truyền cho
+        # FreeRDP qua /parent-window. Không lấy được XID thì lùi về cửa sổ rời.
+        parent_xid: int | None = None
+        if embed.can_embed():
+            parent_xid = self._open_embedded_window(st)
+
         self.session = Session(
             st,
             password=st.password,
             cert_fingerprint=fingerprint,
+            parent_window=parent_xid,
             on_exit=self._on_session_exit,
         )
         try:
             self.session.start()
         except (freerdp.FreeRdpNotFound, OSError) as exc:
             self.session = None
+            self._close_embedded_window()
             dialogs.show_error(self, "Không mở được phiên làm việc", str(exc))
             self._reset_connect()
             return
@@ -453,12 +476,41 @@ class MainWindow(Gtk.ApplicationWindow):
             app.hold()
         self.hide()
 
+    def _open_embedded_window(self, st: Settings) -> int | None:
+        """Mở cửa sổ phiên nhúng và trả về XID của ô cắm, hoặc None nếu hỏng."""
+        app = self.get_application()
+        window = embed.SessionWindow(
+            app,
+            freerdp.default_window_title(st),
+            on_disconnect=self._on_embed_disconnect,
+        )
+        window.show_all()
+        window.realize()
+        window.view.socket.realize()
+        xid = window.xid
+        if not xid:
+            window.destroy()
+            return None
+        self._session_window = window
+        return xid
+
+    def _close_embedded_window(self) -> None:
+        if self._session_window is not None:
+            self._session_window.destroy()
+            self._session_window = None
+
+    def _on_embed_disconnect(self, _window) -> None:
+        # Người dùng bấm ngắt trên thanh kết nối của cửa sổ nhúng.
+        if self.session is not None:
+            self.session.stop()
+
     def _on_session_exit(self, code: int, message: str | None) -> None:
         # Gọi từ luồng nền của Session.
         GLib.idle_add(self._on_session_exit_main, code, message)
 
     def _on_session_exit_main(self, code: int, message: str | None) -> bool:
         self.session = None
+        self._close_embedded_window()
         self._reset_connect()
         app = self.get_application()
         if app is not None:
@@ -486,6 +538,14 @@ class MainWindow(Gtk.ApplicationWindow):
             pass
 
     # --------------------------------------------------------------- đóng cửa
+
+    def _on_key_press(self, _widget, event) -> bool:
+        """Esc đóng cửa sổ như hộp thoại mstsc; không đóng khi phiên đang chạy
+        (để _on_delete hỏi xác nhận trước)."""
+        if event.keyval == Gdk.KEY_Escape:
+            self.close()
+            return True
+        return False
 
     def _on_delete(self, _widget, _event) -> bool:
         if self.session and self.session.is_running:
