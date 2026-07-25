@@ -166,7 +166,8 @@ class DisplayTab(Gtk.Box):
             self.size_label.set_text("Full Screen")
         else:
             w, h = _STEPS[index]
-            self.size_label.set_text(f"{w} x {h} pixels")
+            # "by" chứ không phải "x": đúng chữ mstsc dùng dưới thanh trượt.
+            self.size_label.set_text(f"{w} by {h} pixels")
 
 
 def _nearest_step(width: int, height: int) -> int:

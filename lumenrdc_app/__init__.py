@@ -15,7 +15,7 @@ Cấu trúc:
   ui        giao diện GTK3
 """
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 APP_ID = "io.github.nguyenhuuducit91.LumenRDC"
 APP_BRAND = "LumenRDC"
 APP_NAME = "LumenRDC"

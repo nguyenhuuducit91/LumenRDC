@@ -126,6 +126,10 @@ DEFAULTS: list[tuple[str, str, str]] = [
     ("networkautodetect", "i", "1"),
     ("bandwidthautodetect", "i", "1"),
     ("displayconnectionbar", "i", "1"),
+    # Ghim sẵn thanh kết nối: đa số muốn nó ở yên đó thay vì trượt lên rồi phải
+    # rê chuột tìm lại. Thêm vào DEFAULTS để giá trị được ghi hẳn ra file .rdp,
+    # không để client khác đoán khi thiếu khoá. File đã lưu vẫn thắng.
+    ("pinconnectionbar", "i", "1"),
     ("enableworkspacereconnect", "i", "0"),
     ("disable wallpaper", "i", "0"),
     ("allow font smoothing", "i", "0"),

@@ -132,8 +132,13 @@ class ExitCodeTest(unittest.TestCase):
     def test_known_failures_have_a_message(self):
         from lumenrdc_app import freerdp
 
-        self.assertIn("Authentication failed", freerdp.describe_exit(134))
-        self.assertIn("server name", freerdp.describe_exit(140))
+        # 134 = sai tài khoản; câu chữ bám mstsc ("credentials did not work").
+        self.assertIn("credentials did not work", freerdp.describe_exit(134))
+        # 140 = không tìm thấy máy.
+        self.assertIn("can't find the computer", freerdp.describe_exit(140))
+        # 141/147 = khối ba lý do kinh điển của mstsc.
+        self.assertIn("one of these reasons", freerdp.describe_exit(141))
+        self.assertEqual(freerdp.describe_exit(141), freerdp.describe_exit(147))
 
     def test_unknown_code_still_reports_something(self):
         from lumenrdc_app import freerdp
@@ -146,6 +151,32 @@ class ExitCodeTest(unittest.TestCase):
         from lumenrdc_app import freerdp
 
         self.assertIn("signal 9", freerdp.describe_exit(-9))
+
+
+class ReconnectStatusTest(unittest.TestCase):
+    def test_attempt_with_count(self):
+        from lumenrdc_app import freerdp
+
+        msg = freerdp.reconnect_status(
+            "[INFO][com.freerdp.core] reconnect attempt 3 of 20"
+        )
+        self.assertIn("Attempt 3 of 20", msg)
+
+    def test_slash_form(self):
+        from lumenrdc_app import freerdp
+
+        self.assertIn("Attempt 1 of 20", freerdp.reconnect_status("reconnect 1/20"))
+
+    def test_generic_reconnect_line(self):
+        from lumenrdc_app import freerdp
+
+        self.assertIsNotNone(freerdp.reconnect_status("Network disconnect, reconnecting"))
+
+    def test_ordinary_line_is_ignored(self):
+        from lumenrdc_app import freerdp
+
+        # "connection" không được coi là reconnect.
+        self.assertIsNone(freerdp.reconnect_status("establishing connection to host"))
 
 
 if __name__ == "__main__":

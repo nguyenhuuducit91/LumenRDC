@@ -232,6 +232,32 @@ class MappingTest(unittest.TestCase):
         with _capabilities(restricted_admin=True):
             self.assertIn("/restricted-admin", freerdp.build_args(st))
 
+    def test_remote_app(self):
+        # Bật RemoteApp -> /app:program:...,name:...,cmd:... đúng cú pháp FreeRDP.
+        args = build(
+            remoteapplicationmode=True,
+            remoteapplicationprogram="||wordpad",
+            remoteapplicationname="WordPad",
+            remoteapplicationcmdline="C:\\doc.txt",
+        )
+        app = [a for a in args if a.startswith("/app:")]
+        self.assertEqual(len(app), 1)
+        self.assertIn("program:||wordpad", app[0])
+        self.assertIn("name:WordPad", app[0])
+        self.assertIn("cmd:C:\\doc.txt", app[0])
+        # RemoteApp thì không đồng thời phát /shell.
+        self.assertFalse([a for a in args if a.startswith("/shell")])
+
+    def test_alternate_shell_without_remote_app(self):
+        args = build(alternate_shell="notepad.exe")
+        self.assertIn("/shell:notepad.exe", args)
+        self.assertFalse([a for a in args if a.startswith("/app:")])
+
+    def test_remote_app_needs_a_program(self):
+        # Bật cờ mà chưa có program thì không phát /app rỗng.
+        args = build(remoteapplicationmode=True)
+        self.assertFalse([a for a in args if a.startswith("/app:")])
+
     def test_drive_redirection(self):
         args = build(drivestoredirect="*")
         self.assertIn("+drives", args)

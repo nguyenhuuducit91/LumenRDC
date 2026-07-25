@@ -24,8 +24,8 @@ class IdentityTest(unittest.TestCase):
         )
         self.assertNotIn("vietis", lumenrdc_app.APP_ID.lower())
 
-    def test_version_is_one_zero_zero(self):
-        self.assertEqual(lumenrdc_app.__version__, "1.0.0")
+    def test_version(self):
+        self.assertEqual(lumenrdc_app.__version__, "1.0.1")
 
     def test_wm_class_matches_desktop_file(self):
         # Lệch nhau là dock tách cửa sổ của ta và cửa sổ FreeRDP thành hai icon.

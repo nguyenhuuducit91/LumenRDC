@@ -63,6 +63,7 @@ class Session:
         floatbar: bool = True,
         window_title: str | None = None,
         on_exit: Callable[[int, str | None], None] | None = None,
+        on_status: Callable[[str], None] | None = None,
     ):
         self.settings = settings
         self.password = password
@@ -72,6 +73,8 @@ class Session:
         self.floatbar = floatbar
         self.window_title = window_title
         self.on_exit = on_exit
+        # Gọi khi FreeRDP báo đang tự kết nối lại. UI tự lo đưa về main thread.
+        self.on_status = on_status
 
         self.binary: str | None = None
         self.client_kind: str | None = None
@@ -190,10 +193,20 @@ class Session:
             return
         try:
             for line in stream:
+                line = line.rstrip("\n")
                 with self._lock:
-                    self._stderr.append(line.rstrip("\n"))
+                    self._stderr.append(line)
+                if self.on_status is not None:
+                    status = freerdp.reconnect_status(line)
+                    if status is not None:
+                        self.on_status(status)
         except (OSError, ValueError):
             pass
+        finally:
+            try:
+                stream.close()
+            except OSError:
+                pass
 
     def _wait(self) -> None:
         proc = self.process

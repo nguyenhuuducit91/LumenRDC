@@ -8,6 +8,7 @@ không phải chép từ tài liệu, nên khớp với đúng bản FreeRDP tr�
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 
@@ -382,20 +383,56 @@ NORMAL_EXIT_CODES = frozenset({0, 2, 11, 12})
 # hỏi lại thông tin đăng nhập, đúng như mstsc.
 EXIT_AUTH_FAILED = 134
 
+# Câu chữ bám theo đúng thông báo mstsc hiện trên Windows cho từng tình huống,
+# để người quen mstsc đọc thấy y hệt. Riêng lỗi "không kết nối được" là khối ba
+# lý do kinh điển của mstsc.
+CANNOT_CONNECT = (
+    "Remote Desktop can't connect to the remote computer for one of these "
+    "reasons:\n"
+    "  1) Remote access to the server is not enabled\n"
+    "  2) The remote computer is turned off\n"
+    "  3) The remote computer is not available on the network\n\n"
+    "Make sure the remote computer is turned on and connected to the network, "
+    "and that remote access is enabled."
+)
+
 EXIT_CODES = {
-    1: "The session was disconnected.",
+    1: "The connection to the remote computer ended.",
     24: "Invalid command line arguments.",
-    133: "The server did not accept the selected security method.",
-    EXIT_AUTH_FAILED: "Authentication failed: wrong user name or password.",
-    136: "Credentials are missing.",
-    140: "The server name could not be resolved.",
-    141: "Cannot connect to the server. Check that the computer is on, "
-         "that the port is right, and that no firewall is blocking it.",
-    143: "The TLS channel could not be established, or the certificate was "
-         "rejected.",
-    147: "The connection was interrupted, or the open port is not an RDP "
-         "service.",
+    133: "The remote computer and this computer could not agree on a security "
+         "method. Check the Network Level Authentication setting on both sides.",
+    EXIT_AUTH_FAILED: "Your credentials did not work. The user name or password "
+         "is incorrect.",
+    136: "No credentials were supplied for the remote computer.",
+    140: "Remote Desktop can't find the computer. Check the computer name and "
+         "try again.",
+    141: CANNOT_CONNECT,
+    143: "The remote computer's certificate could not be validated, or the "
+         "secure channel could not be established.",
+    147: CANNOT_CONNECT,
 }
+
+
+# Khi rớt mạng, FreeRDP (bật auto-reconnect) in ra stderr những dòng kiểu
+# "reconnect attempt 3 of 20" / "Network disconnect, reconnecting". Ta dò các
+# dòng này để hiện thông báo kiểu mstsc thay vì để người dùng ngồi nhìn màn
+# hình đơ. Câu chữ khác nhau theo phiên bản FreeRDP nên bắt rộng.
+_RECONNECT_ATTEMPT = re.compile(r"reconnect.*?(\d+)\s*(?:of|/)\s*(\d+)", re.I)
+_RECONNECT_HINT = re.compile(r"\breconnect", re.I)
+
+
+def reconnect_status(line: str) -> str | None:
+    """Nếu dòng stderr là tín hiệu tự kết nối lại, trả về câu để hiện cho người
+    dùng (giọng mstsc); không phải thì trả None.
+
+    Bắt hai mức: có kèm "N of M" thì hiện số lần thử, không thì hiện câu chung.
+    """
+    m = _RECONNECT_ATTEMPT.search(line)
+    if m:
+        return f"Attempting to reconnect to your session… Attempt {m.group(1)} of {m.group(2)}."
+    if _RECONNECT_HINT.search(line):
+        return "Attempting to reconnect to your session…"
+    return None
 
 
 def describe_exit(code: int, stderr_tail: str = "") -> str | None:

@@ -402,13 +402,16 @@ class MainWindow(Gtk.ApplicationWindow):
             text=APP_NAME,
         )
         dialog.format_secondary_text(
-            "Type the name or IP address of the Windows computer you want to "
-            "control, then click Connect. Click \"Show Options\" to change the "
-            "display, audio, redirected devices and advanced settings; the "
-            "configuration can be saved to an .rdp file that other RDP "
-            "clients can read as well.\n\n"
+            "Type the name or IP address of the computer you want to control, "
+            "then click Connect. Click \"Show Options\" to change the display, "
+            "audio, redirected devices and advanced settings; the configuration "
+            "can be saved to an .rdp file that other RDP clients can read as "
+            "well.\n\n"
             "Picking a computer from the drop-down list restores the settings "
             "and credentials saved for that computer.\n\n"
+            "In a session:\n"
+            "    Ctrl+Alt+Enter\t Enter or leave full screen\n"
+            "    Ctrl+Alt+End\t Send Ctrl+Alt+Del to the remote computer\n\n"
             + binary_line
         )
         dialog.run()
@@ -607,6 +610,7 @@ class MainWindow(Gtk.ApplicationWindow):
             parent_window=parent_xid,
             floatbar=not own_bar,
             on_exit=self._on_session_exit,
+            on_status=self._on_session_status,
         )
         try:
             self.session.start()
@@ -743,6 +747,13 @@ class MainWindow(Gtk.ApplicationWindow):
         # Người dùng bấm ngắt trên thanh kết nối của cửa sổ nhúng.
         if self.session is not None:
             self.session.stop()
+
+    def _on_session_status(self, message: str) -> None:
+        # Gọi từ luồng đọc stderr của Session — đẩy về main thread rồi hiện dải
+        # thông báo. Cửa sổ chính đang ẩn lúc phiên chạy, nhưng dải InfoBar vẫn
+        # hiện lại khi phiên kết thúc và người dùng quay về; nếu phiên nhúng thì
+        # dải nằm sẵn trên cửa sổ phiên.
+        GLib.idle_add(self.notify, message)
 
     def _on_session_exit(self, code: int, message: str | None) -> None:
         # Gọi từ luồng nền của Session.

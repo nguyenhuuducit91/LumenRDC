@@ -349,6 +349,23 @@ class GatewayDialog(_SettingsDialog):
 # --------------------------------------------------------------------------
 
 
+def split_user_domain(raw: str) -> tuple[str, str]:
+    """Tách ô tên đăng nhập thành (user, domain).
+
+    Nhận hai cách viết của Windows: ``DOMAIN\\user`` và ``user@domain`` (UPN).
+    Xét ``\\`` trước; không có mới xét ``@``, để ``user@corp.example.com`` không
+    bị cắt nhầm khi cũng có dấu ``\\`` đâu đó.
+    """
+    raw = raw.strip()
+    if "\\" in raw:
+        domain, user = raw.split("\\", 1)
+        return user.strip(), domain.strip()
+    if "@" in raw:
+        user, domain = raw.split("@", 1)
+        return user.strip(), domain.strip()
+    return raw, ""
+
+
 def ask_credentials(
     parent,
     st: Settings,
@@ -398,6 +415,29 @@ def ask_credentials(
     pass_entry.set_input_purpose(Gtk.InputPurpose.PASSWORD)
     pass_entry.set_text(password or "")
     pass_entry.set_activates_default(True)
+
+    # Nút con mắt hiện/ẩn mật khẩu, đặt trong chính ô nhập như mstsc và các hộp
+    # đăng nhập hiện đại. Bấm là lật qua lại, đổi luôn icon.
+    pass_entry.set_icon_from_icon_name(
+        Gtk.EntryIconPosition.SECONDARY, "view-reveal-symbolic"
+    )
+    pass_entry.set_icon_tooltip_text(
+        Gtk.EntryIconPosition.SECONDARY, "Show the password"
+    )
+
+    def toggle_password(entry, _pos, _event):
+        shown = not entry.get_visibility()
+        entry.set_visibility(shown)
+        entry.set_icon_from_icon_name(
+            Gtk.EntryIconPosition.SECONDARY,
+            "view-conceal-symbolic" if shown else "view-reveal-symbolic",
+        )
+        entry.set_icon_tooltip_text(
+            Gtk.EntryIconPosition.SECONDARY,
+            "Hide the password" if shown else "Show the password",
+        )
+
+    pass_entry.connect("icon-press", toggle_password)
     body.pack_start(c.field_row("_User name:", user_entry, labels), False, False, 0)
     body.pack_start(c.field_row("_Password:", pass_entry, labels), False, False, 0)
 
@@ -430,10 +470,7 @@ def ask_credentials(
     response = dialog.run()
     result = None
     if response == Gtk.ResponseType.OK:
-        raw_user = user_entry.get_text().strip()
-        domain = ""
-        if "\\" in raw_user:
-            domain, raw_user = raw_user.split("\\", 1)
+        raw_user, domain = split_user_domain(user_entry.get_text())
         result = (raw_user, domain, pass_entry.get_text(), remember.get_active())
     dialog.destroy()
     return result

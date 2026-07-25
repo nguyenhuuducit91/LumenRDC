@@ -12,9 +12,9 @@ in your desktop keyring, and FreeRDP does the protocol work.
 
 ![Platform](https://img.shields.io/badge/platform-Linux%20(GTK%203)-4c8fd0)
 ![Engine](https://img.shields.io/badge/engine-FreeRDP%202%20%7C%203-success)
-![Version](https://img.shields.io/badge/version-1.0.0-blue)
+![Version](https://img.shields.io/badge/version-1.0.1-blue)
 ![Package](https://img.shields.io/badge/package-.deb-orange)
-![Tests](https://img.shields.io/badge/tests-172%20passing-success)
+![Tests](https://img.shields.io/badge/tests-196%20passing-success)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Made in Vietnam](https://img.shields.io/badge/made%20in-Vietnam%20%F0%9F%87%BB%F0%9F%87%B3-red)
 
@@ -74,13 +74,13 @@ in your desktop keyring, and FreeRDP does the protocol work.
 
 ### Option A — download the `.deb` (no git, no build)
 
-**[⬇️ Download LumenRDC 1.0.0 (.deb)](https://github.com/nguyenhuuducit91/LumenRDC/releases/latest)**
+**[⬇️ Download LumenRDC 1.0.1 (.deb)](https://github.com/nguyenhuuducit91/LumenRDC/releases/latest)**
 
 Or from a terminal — two lines, nothing else needed:
 
 ```bash
-wget https://github.com/nguyenhuuducit91/LumenRDC/releases/download/v1.0.0/lumenrdc_1.0.0.deb
-sudo apt install ./lumenrdc_1.0.0.deb
+wget https://github.com/nguyenhuuducit91/LumenRDC/releases/download/v1.0.1/lumenrdc_1.0.1.deb
+sudo apt install ./lumenrdc_1.0.1.deb
 ```
 
 `apt` pulls in FreeRDP, GTK and the rest by itself. Then run `lumenrdc`, or find
@@ -88,14 +88,14 @@ sudo apt install ./lumenrdc_1.0.0.deb
 fingers already type that.
 
 > Use `apt install ./file.deb` — with the `./`. Without it apt looks for a *package named*
-> `lumenrdc_1.0.0.deb` in the archives and fails. `dpkg -i` also works but does not
+> `lumenrdc_1.0.1.deb` in the archives and fails. `dpkg -i` also works but does not
 > install dependencies; if you used it, run `sudo apt install -f` afterwards.
 
 **Verify what you downloaded** (optional):
 
 ```bash
-wget https://github.com/nguyenhuuducit91/LumenRDC/releases/download/v1.0.0/lumenrdc_1.0.0.deb.sha256
-sha256sum -c lumenrdc_1.0.0.deb.sha256      # -> lumenrdc_1.0.0.deb: OK
+wget https://github.com/nguyenhuuducit91/LumenRDC/releases/download/v1.0.1/lumenrdc_1.0.1.deb.sha256
+sha256sum -c lumenrdc_1.0.1.deb.sha256      # -> lumenrdc_1.0.1.deb: OK
 ```
 
 | | |
@@ -117,8 +117,8 @@ neither is touched by installing, updating or removing the package.
 ```bash
 git clone https://github.com/nguyenhuuducit91/LumenRDC.git
 cd LumenRDC
-./packaging/build-deb.sh          # -> dist/lumenrdc_1.0.0.deb
-sudo apt install ./dist/lumenrdc_1.0.0.deb
+./packaging/build-deb.sh          # -> dist/lumenrdc_1.0.1.deb
+sudo apt install ./dist/lumenrdc_1.0.1.deb
 ```
 
 Or build and install in one step: `./packaging/build-deb.sh --install`.
@@ -192,6 +192,9 @@ Slashes with values after a colon, not GNU's `-`:
 
 Give it a file or `/v:` and the app connects on startup.
 
+**In a session** — FreeRDP's own shortcuts work: **Ctrl+Alt+Enter** toggles full
+screen, **Ctrl+Alt+End** sends Ctrl+Alt+Del to the remote computer.
+
 ### Environment variables
 
 | Variable | Effect |
@@ -263,7 +266,7 @@ lumenrdc_app/
     style.css        metrics and colours of the app
     tabs/            the five tabs, plus About
 packaging/         .desktop, MIME type, icons, install.sh, build-deb.sh
-tests/             172 automated tests
+tests/             196 automated tests
 docs/              plan and progress notes
 ```
 
@@ -276,7 +279,7 @@ No build step — it is Python and GTK 3.
 ```bash
 git clone https://github.com/nguyenhuuducit91/LumenRDC.git
 cd LumenRDC
-python3 -m unittest discover -s tests -t .    # 172 tests
+python3 -m unittest discover -s tests -t .    # 196 tests
 ./lumenrdc                                     # run it
 ```
 

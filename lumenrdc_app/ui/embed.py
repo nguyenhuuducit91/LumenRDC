@@ -123,8 +123,18 @@ class ConnectionBar(Gtk.Box):
         self.title_label.set_ellipsize(_ELLIPSIZE_END)
         self.title_label.set_max_width_chars(60)
         self.title_label.set_xalign(0.5)
+        # Tên có thể bị cắt "…" khi thanh hẹp; tooltip cho xem đầy đủ.
+        self.title_label.set_tooltip_text(title)
         self.title_label.get_style_context().add_class("lumen-connection-title")
-        self.pack_start(self.title_label, True, True, 0)
+        # Nhấn đúp tên máy = bật/tắt toàn màn hình, đúng như nhấn đúp thanh tiêu
+        # đề cửa sổ. Bọc trong EventBox vì Gtk.Label không nhận sự kiện chuột.
+        if allow_fullscreen:
+            title_box = Gtk.EventBox()
+            title_box.add(self.title_label)
+            title_box.connect("button-press-event", self._on_title_click)
+            self.pack_start(title_box, True, True, 0)
+        else:
+            self.pack_start(self.title_label, True, True, 0)
 
         self.pack_end(right, False, False, 0)
         self.close_btn = self._add_button(
@@ -139,7 +149,8 @@ class ConnectionBar(Gtk.Box):
         self.fullscreen_btn = None
         if allow_fullscreen:
             self.fullscreen_btn = self._add_button(
-                right, "view-fullscreen-symbolic", "\N{WHITE SQUARE}", "Full screen",
+                right, "view-fullscreen-symbolic", "\N{WHITE SQUARE}",
+                "Full screen (Ctrl+Alt+Enter)",
                 self._toggle_fullscreen,
             )
         self._add_button(
@@ -205,6 +216,13 @@ class ConnectionBar(Gtk.Box):
     def _toggle_fullscreen(self) -> None:
         if self._on_toggle_fullscreen is not None:
             self._on_toggle_fullscreen()
+
+    def _on_title_click(self, _widget, event) -> bool:
+        # Chỉ phản ứng với nhấn đúp chuột trái, giống nhấn đúp thanh tiêu đề.
+        if event.type == Gdk.EventType.DOUBLE_BUTTON_PRESS and event.button == 1:
+            self._toggle_fullscreen()
+            return True
+        return False
 
     def _disconnect(self) -> None:
         if self._on_disconnect is not None:
