@@ -1,9 +1,9 @@
-"""Phân tích tham số dòng lệnh.
+"""Command-line argument parsing.
 
-Cú pháp dùng dấu ``/`` với giá trị đi liền sau dấu hai chấm (``/v:server``) để
-tương thích với các file lệnh RDP có sẵn. argparse không diễn tả được kiểu này
-nên ta tự tách. Cú pháp GNU quen thuộc trên Linux (``--help``, ``--version``)
-cũng được chấp nhận cho tiện.
+The syntax uses ``/`` with the value right after a colon (``/v:server``) to be
+compatible with existing RDP command files. argparse can't express this, so we
+split it ourselves. The familiar GNU style on Linux (``--help``, ``--version``)
+is also accepted for convenience.
 """
 
 from __future__ import annotations
@@ -32,12 +32,12 @@ Usage: lumenrdc [<connection file>] [/v:<server[:port]>] [options]
 
 
 class CliError(ValueError):
-    """Tham số sai — kèm thông báo để in ra rồi thoát."""
+    """A bad argument — carries a message to print before exiting."""
 
 
 @dataclass
 class Options:
-    path: str | None = None             # file .rdp cần mở
+    path: str | None = None             # .rdp file to open
     server: str | None = None           # /v:
     fullscreen: bool | None = None      # /f
     width: int | None = None            # /w:
@@ -49,18 +49,18 @@ class Options:
     prompt: bool = False                # /prompt
     public: bool = False                # /public
     edit: bool = False                  # /edit
-    open_file: bool = False             # /open — mở thẳng hộp thoại chọn file
+    open_file: bool = False             # /open — open the file chooser directly
     help: bool = False                  # /? --help
     version: bool = False               # --version
 
     @property
     def auto_connect(self) -> bool:
-        """Có máy chủ hoặc file thì kết nối ngay, không chờ bấm Connect."""
+        """With a server or a file, connect right away without waiting for Connect."""
         return not self.edit and bool(self.server or self.path)
 
 
 def _split(arg: str) -> tuple[str, str]:
-    """Tách ``/v:host`` thành ("v", "host")."""
+    """Split ``/v:host`` into ("v", "host")."""
     body = arg[1:]
     name, sep, value = body.partition(":")
     return name.lower(), (value if sep else "")
@@ -87,8 +87,8 @@ def parse(argv: list[str]) -> Options:
             opts.path = os.path.abspath(os.path.expanduser(arg))
             continue
 
-        # Đường dẫn tuyệt đối cũng bắt đầu bằng "/" — phân biệt bằng việc nó
-        # trỏ tới một file có thật.
+        # An absolute path also starts with "/" — tell them apart by whether it
+        # points at a file that actually exists.
         if os.path.isfile(arg):
             if opts.path is not None:
                 raise CliError(f"Only one file can be opened at a time: {arg}")
@@ -115,13 +115,13 @@ def parse(argv: list[str]) -> Options:
         elif name == "prompt":
             opts.prompt = True
         elif name == "restrictedadmin":
-            # /restrictedAdmin: nối sang /restricted-admin của FreeRDP nếu bản
-            # đang cài có cờ này (freerdp.build_args tự dò).
+            # /restrictedAdmin: maps to FreeRDP's /restricted-admin if the
+            # installed build has that flag (freerdp.build_args probes for it).
             opts.restricted_admin = True
         elif name == "public":
             opts.public = True
         elif name == "open":
-            # Dùng cho desktop action "Open a connection file..." trên dock.
+            # Used by the dock's "Open a connection file..." desktop action.
             opts.open_file = True
         elif name == "edit":
             opts.edit = True

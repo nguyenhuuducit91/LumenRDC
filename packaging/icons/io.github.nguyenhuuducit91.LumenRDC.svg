@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
-  <!-- Biểu tượng ứng dụng: hai màn hình nối nhau — máy từ xa ở sau, máy của bạn
-       ở trước. Phong cách phẳng, bo góc, dùng màu accent #0067c0 của giao diện.
-       Bố cục căn giữa, ít chi tiết để còn đọc được ở cỡ 32px và 16px.
-       Chú thích để trong thẻ <svg>: bộ đoán định dạng của gdk-pixbuf chỉ đọc vài
-       trăm byte đầu, comment dài đặt trước thẻ sẽ làm nó không nhận ra file. -->
+  <!-- App icon: two connected screens — the remote computer behind, yours in
+       front. Flat style, rounded corners, using the interface's #0067c0 accent.
+       Centered layout, low detail so it stays legible at 32px and 16px.
+       Comment kept inside the <svg> tag: gdk-pixbuf's format sniffer only reads
+       the first few hundred bytes, and a long comment before the tag would make
+       it fail to recognize the file. -->
   <defs>
     <linearGradient id="screenFront" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#2b9bf4"/>
@@ -16,29 +17,29 @@
     </linearGradient>
   </defs>
 
-  <!-- ================= màn hình sau: máy từ xa ================= -->
+  <!-- ================= back screen: the remote computer ================= -->
   <g>
-    <!-- chân đế -->
+    <!-- stand -->
     <rect x="33.4" y="20.4" width="3.2" height="4.6" fill="#8c99a8"/>
     <rect x="28.6" y="24.2" width="12.8" height="2.6" rx="1.3" fill="#7a8797"/>
-    <!-- thân -->
+    <!-- body -->
     <rect x="24" y="4" width="21.4" height="16.8" rx="2.2"
           fill="#ffffff" stroke="#8c99a8" stroke-width="1.5"/>
     <rect x="26.6" y="6.6" width="16.2" height="11.6" rx="1"
           fill="url(#screenBack)"/>
   </g>
 
-  <!-- ================= màn hình trước: máy của bạn ================= -->
+  <!-- ================= front screen: your computer ================= -->
   <g>
-    <!-- chân đế -->
+    <!-- stand -->
     <rect x="15.6" y="35.6" width="4" height="5.4" fill="#3f4a58"/>
     <rect x="9.4" y="40.2" width="16.4" height="3" rx="1.5" fill="#2b3542"/>
-    <!-- thân, viền trắng tách khỏi màn hình sau -->
+    <!-- body, white outline separating it from the back screen -->
     <rect x="2.2" y="15.2" width="30.8" height="21.6" rx="2.8"
           fill="#2b3542" stroke="#ffffff" stroke-width="2.4"/>
     <rect x="5.4" y="18.4" width="24.4" height="15.2" rx="1.2"
           fill="url(#screenFront)"/>
-    <!-- mũi tên hai chiều: dòng dữ liệu giữa hai máy -->
+    <!-- two-way arrow: the data flow between the two machines -->
     <path d="M11.4 26h12.6M14.2 22.8 11 26l3.2 3.2M21.2 22.8 24.4 26l-3.2 3.2"
           fill="none" stroke="#ffffff" stroke-width="1.9"
           stroke-linecap="round" stroke-linejoin="round"/>

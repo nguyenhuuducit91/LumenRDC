@@ -1,9 +1,8 @@
-"""Kiểm chứng 4: mật khẩu không bao giờ xuất hiện trong danh sách tiến trình.
+"""Verification 4: the password never appears in the process list.
 
-Mọi tham số dòng lệnh đều đọc được bằng ``ps aux`` hay ``/proc/<pid>/cmdline``,
-kể cả của người dùng khác trên máy nhiều người dùng. Test dùng một binary
-FreeRDP giả để kiểm được cả hai nhánh (FreeRDP 3 và FreeRDP 2) mà không cần
-máy chủ RDP thật.
+Every command-line argument is readable via ``ps aux`` or ``/proc/<pid>/cmdline``,
+including by another user on a multi-user machine. The test uses a fake FreeRDP
+binary to check both branches (FreeRDP 3 and FreeRDP 2) without a real RDP server.
 """
 
 from __future__ import annotations
@@ -17,10 +16,10 @@ from lumenrdc_app import session as session_mod
 from lumenrdc_app.session import Session
 from lumenrdc_app.settings import Settings
 
-PASSWORD = "khong-duoc-lo-ra-ngoai-42"
+PASSWORD = "do-not-leak-this-42"
 
-# Binary giả: trả lời --version theo phiên bản được truyền vào, ghi lại argv và
-# stdin nhận được rồi nằm im chờ bị dừng.
+# Fake binary: answer --version with the version passed in, record the argv and
+# stdin it receives, then sit idle waiting to be stopped.
 FAKE = """\
 #!/bin/sh
 if [ "$1" = "--version" ]; then
@@ -69,7 +68,7 @@ class PasswordSecrecyTest(unittest.TestCase):
         deadline = time.monotonic() + 10
         while not os.path.exists(ready) and time.monotonic() < deadline:
             time.sleep(0.02)
-        self.assertTrue(os.path.exists(ready), "binary giả không chạy tới nơi")
+        self.assertTrue(os.path.exists(ready), "the fake binary didn't run to completion")
         return self.session
 
     def _read(self, name: str) -> str:
@@ -87,7 +86,7 @@ class PasswordSecrecyTest(unittest.TestCase):
 
         self.assertNotIn(PASSWORD, argv)
         self.assertIn("/args-from:stdin", argv.split("\n"))
-        # Cả tham số bình thường lẫn mật khẩu đều đi qua đường ống.
+        # Both the ordinary arguments and the password go through the pipe.
         self.assertIn(f"/p:{PASSWORD}", stdin.split("\n"))
         self.assertIn("/v:pc.fabrikam.com", stdin.split("\n"))
 
@@ -121,7 +120,7 @@ class PasswordSecrecyTest(unittest.TestCase):
 
 
 class ExitCodeTest(unittest.TestCase):
-    """Mã thoát nào là kết thúc bình thường, mã nào cần báo cho người dùng."""
+    """Which exit codes are a normal end, and which need reporting to the user."""
 
     def test_normal_exits_are_silent(self):
         from lumenrdc_app import freerdp
@@ -132,20 +131,20 @@ class ExitCodeTest(unittest.TestCase):
     def test_known_failures_have_a_message(self):
         from lumenrdc_app import freerdp
 
-        # 134 = sai tài khoản; câu chữ bám mstsc ("credentials did not work").
+        # 134 = wrong account; wording tracks mstsc ("credentials did not work").
         self.assertIn("credentials did not work", freerdp.describe_exit(134))
-        # 140 = không tìm thấy máy.
+        # 140 = computer not found.
         self.assertIn("can't find the computer", freerdp.describe_exit(140))
-        # 141/147 = khối ba lý do kinh điển của mstsc.
+        # 141/147 = mstsc's classic block of three reasons.
         self.assertIn("one of these reasons", freerdp.describe_exit(141))
         self.assertEqual(freerdp.describe_exit(141), freerdp.describe_exit(147))
 
     def test_unknown_code_still_reports_something(self):
         from lumenrdc_app import freerdp
 
-        message = freerdp.describe_exit(99, "loi dong 1\nloi dong 2")
+        message = freerdp.describe_exit(99, "err line 1\nerr line 2")
         self.assertIn("99", message)
-        self.assertIn("loi dong 2", message)
+        self.assertIn("err line 2", message)
 
     def test_signal_is_reported_as_such(self):
         from lumenrdc_app import freerdp
@@ -175,7 +174,7 @@ class ReconnectStatusTest(unittest.TestCase):
     def test_ordinary_line_is_ignored(self):
         from lumenrdc_app import freerdp
 
-        # "connection" không được coi là reconnect.
+        # "connection" must not be treated as a reconnect.
         self.assertIsNone(freerdp.reconnect_status("establishing connection to host"))
 
 

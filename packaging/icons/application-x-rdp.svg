@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
-  <!-- Biểu tượng file .rdp: tờ tài liệu gấp góc, mang cùng glyph màn hình xanh
-       và mũi tên hai chiều như biểu tượng ứng dụng, để nhìn là biết cùng họ.
-       Chú thích để trong thẻ <svg> — xem lý do ở com.vietis.mstsc.svg. -->
+  <!-- .rdp file icon: a folded-corner document sheet carrying the same blue
+       screen glyph and two-way arrow as the app icon, so it reads as the same
+       family. Comment kept inside the <svg> tag — see why in the app icon SVG. -->
   <defs>
     <linearGradient id="sheet" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#ffffff"/>
@@ -14,21 +14,21 @@
     </linearGradient>
   </defs>
 
-  <!-- tờ giấy, góc trên phải gấp lại -->
+  <!-- the sheet, top-right corner folded -->
   <path d="M9.5 3.5h18.6L38.5 13.9v29.6a2 2 0 0 1-2 2h-27a2 2 0 0 1-2-2v-38a2 2 0 0 1 2-2z"
         fill="url(#sheet)" stroke="#8c99a8" stroke-width="1.6" stroke-linejoin="round"/>
   <path d="M28.1 3.5 38.5 13.9H28.1z"
         fill="#c9d3dd" stroke="#8c99a8" stroke-width="1.6" stroke-linejoin="round"/>
 
-  <!-- glyph màn hình, căn giữa phần thân tờ giấy -->
+  <!-- screen glyph, centered on the sheet body -->
   <g>
-    <!-- chân đế -->
+    <!-- stand -->
     <rect x="21.4" y="34.4" width="3.2" height="3.6" fill="#3f4a58"/>
     <rect x="16.6" y="37.4" width="12.8" height="2.6" rx="1.3" fill="#2b3542"/>
-    <!-- thân -->
+    <!-- body -->
     <rect x="10.4" y="19.4" width="25.2" height="15.8" rx="2.2" fill="#2b3542"/>
     <rect x="12.8" y="21.8" width="20.4" height="11" rx="1" fill="url(#glass)"/>
-    <!-- mũi tên hai chiều -->
+    <!-- two-way arrow -->
     <path d="M17 27.3h12M19.4 24.9 17 27.3l2.4 2.4M26.6 24.9 29 27.3l-2.4 2.4"
           fill="none" stroke="#ffffff" stroke-width="1.7"
           stroke-linecap="round" stroke-linejoin="round"/>

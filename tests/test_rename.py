@@ -1,8 +1,8 @@
-"""Đổi tên sang LumenRDC — canh những chỗ đổi ẩu là mất dữ liệu người dùng.
+"""The rename to LumenRDC — guard the spots where a careless change loses user data.
 
-Ba định danh dưới đây là khoá tra dữ liệu, không phải nhãn hiển thị: đổi mà
-không có bước chuyển tiếp thì hồ sơ, lịch sử và mật khẩu đã lưu coi như biến
-mất khỏi ứng dụng.
+The three identifiers below are data-lookup keys, not display labels: changing
+them without a migration step makes saved profiles, history and passwords
+effectively vanish from the app.
 """
 
 from __future__ import annotations
@@ -18,17 +18,17 @@ from lumenrdc_app import config, creds
 
 class IdentityTest(unittest.TestCase):
     def test_app_id_has_no_company_prefix(self):
-        # APP_ID quyết định tên file .desktop, tên icon và file MIME.
+        # APP_ID determines the .desktop file name, the icon name and the MIME file.
         self.assertEqual(
             lumenrdc_app.APP_ID, "io.github.nguyenhuuducit91.LumenRDC"
         )
         self.assertNotIn("vietis", lumenrdc_app.APP_ID.lower())
 
     def test_version(self):
-        self.assertEqual(lumenrdc_app.__version__, "1.0.1")
+        self.assertEqual(lumenrdc_app.__version__, "1.0.2")
 
     def test_wm_class_matches_desktop_file(self):
-        # Lệch nhau là dock tách cửa sổ của ta và cửa sổ FreeRDP thành hai icon.
+        # A mismatch makes the dock split our window and FreeRDP's into two icons.
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         path = os.path.join(root, "packaging", f"{lumenrdc_app.APP_ID}.desktop")
         with open(path, encoding="utf-8") as fh:
@@ -44,7 +44,7 @@ class IdentityTest(unittest.TestCase):
 
 
 class EnvFallbackTest(unittest.TestCase):
-    """Biến môi trường: tên mới ưu tiên, tên cũ vẫn nhận."""
+    """Environment variables: the new name takes priority, the old one still accepted."""
 
     def test_new_name_wins(self):
         with mock.patch.dict(
@@ -83,12 +83,12 @@ class ConfigMigrationTest(unittest.TestCase):
         path = config.config_dir()
         self.assertEqual(os.path.basename(path), config.CONFIG_NAME)
         self.assertFalse(os.path.exists(old))
-        # Dữ liệu đi cùng, không phải chỉ cái thư mục rỗng.
+        # The data comes along, not just the empty directory.
         self.assertEqual(config.load_recent(), ["pc-a"])
 
     def test_both_directories_present_keeps_them_apart(self):
-        # Đã chạy bản mới rồi mà thư mục cũ còn sót: không trộn vào nhau, kẻo
-        # lịch sử cũ ghi đè lịch sử đang dùng.
+        # Already ran the new build but the old directory lingers: don't merge
+        # them, or the old history would overwrite the one in use.
         old = self._legacy_dir()
         os.makedirs(os.path.join(self.tmp, config.CONFIG_NAME))
         self.assertEqual(os.path.basename(config.config_dir()), config.CONFIG_NAME)
@@ -99,7 +99,7 @@ class ConfigMigrationTest(unittest.TestCase):
 
 
 class KeyringSchemaTest(unittest.TestCase):
-    """Schema keyring đổi tên nhưng vẫn đọc được mục của bản cũ."""
+    """The keyring schema is renamed but can still read the old build's entries."""
 
     def test_schema_names(self):
         self.assertEqual(creds.SCHEMA_NAME, f"{lumenrdc_app.APP_ID}.Credential")
@@ -109,7 +109,7 @@ class KeyringSchemaTest(unittest.TestCase):
         self.assertNotEqual(creds.SCHEMA_NAME, creds.LEGACY_SCHEMA_NAME)
 
     def test_migration_helper_exists(self):
-        # load() phải gọi tới nó, không thì mật khẩu cũ thành vô hình.
+        # load() must call it, otherwise the old passwords become invisible.
         self.assertTrue(callable(creds._migrate_legacy))
         import inspect
 

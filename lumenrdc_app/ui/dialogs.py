@@ -1,8 +1,9 @@
-"""Các hộp thoại phụ: âm thanh, thiết bị, gateway, đăng nhập, chứng chỉ.
+"""Secondary dialogs: audio, devices, gateway, credentials, certificate.
 
-Mỗi hộp thoại cấu hình theo mẫu ``run_and_apply()``: hiện lên, chờ người
-dùng, ghi thẳng vào :class:`~lumenrdc_app.settings.Settings` nếu bấm OK, trả về
-True/False. Hộp thoại hỏi thông tin thì có hàm ``ask_*`` riêng trả dữ liệu.
+Each config dialog follows the ``run_and_apply()`` pattern: show, wait for the
+user, write straight into :class:`~lumenrdc_app.settings.Settings` if OK is
+pressed, return True/False. Dialogs that ask for information have their own
+``ask_*`` function that returns the data.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from . import common as c
 
 
 class _SettingsDialog(Gtk.Dialog):
-    """Hộp thoại sửa trực tiếp một Settings, có nút OK / Cancel."""
+    """A dialog that edits a Settings directly, with OK / Cancel buttons."""
 
     def __init__(self, parent, title: str, settings: Settings):
         super().__init__(title=title, transient_for=parent, modal=True)
@@ -30,7 +31,7 @@ class _SettingsDialog(Gtk.Dialog):
         self.body = c.vbox(margin=c.MARGIN)
         self.get_content_area().add(self.body)
 
-    def apply(self) -> None:                     # pragma: no cover - lớp con lo
+    def apply(self) -> None:                     # pragma: no cover - subclass handles it
         raise NotImplementedError
 
     def run_and_apply(self) -> bool:
@@ -43,12 +44,12 @@ class _SettingsDialog(Gtk.Dialog):
 
 
 # --------------------------------------------------------------------------
-# Âm thanh
+# Audio
 # --------------------------------------------------------------------------
 
 
 class AudioDialog(_SettingsDialog):
-    """Tương ứng nút Settings... trong nhóm "Remote audio"."""
+    """Corresponds to the Settings... button in the "Remote audio" group."""
 
     PLAYBACK = [
         (S.AUDIO_PLAY_LOCAL, "Play on this computer"),
@@ -75,7 +76,7 @@ class AudioDialog(_SettingsDialog):
 
 
 class _RadioGroup(Gtk.Box):
-    """Cột radio button, giá trị đọc qua thuộc tính ``value``."""
+    """A column of radio buttons; the value is read via the ``value`` attribute."""
 
     def __init__(self, choices: list[tuple[int, str]], current: int):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=2)
@@ -100,12 +101,12 @@ class _RadioGroup(Gtk.Box):
 
 
 # --------------------------------------------------------------------------
-# Thiết bị cục bộ
+# Local devices
 # --------------------------------------------------------------------------
 
-# Ứng viên ổ đĩa để đề xuất: thư mục nhà và các điểm gắn kết thường gặp.
+# Candidate drives to suggest: the home directory and common mount points.
 def _candidate_drives() -> list[tuple[str, str]]:
-    """Danh sách (tên hiển thị, đường dẫn) để tick trong hộp thoại."""
+    """A list of (display name, path) to tick in the dialog."""
     home = os.path.expanduser("~")
     out = [(os.path.basename(home) or "home", home)]
     user = os.environ.get("USER", "")
@@ -120,7 +121,7 @@ def _candidate_drives() -> list[tuple[str, str]]:
                 os.path.isdir(path) and base.startswith(("/media", "/run/media"))
             ):
                 out.append((name, path))
-    # Bỏ trùng đường dẫn, giữ thứ tự.
+    # Drop duplicate paths, keeping order.
     seen, unique = set(), []
     for name, path in out:
         if path not in seen:
@@ -130,10 +131,10 @@ def _candidate_drives() -> list[tuple[str, str]]:
 
 
 class DevicesDialog(_SettingsDialog):
-    """Tương ứng nút "More..." của nhóm "Local devices and resources".
+    """Corresponds to the "More..." button of the "Local devices and resources" group.
 
-    Thư mục được chuyển tiếp thành ổ đĩa trong phiên; FreeRDP nhận chúng qua
-    cờ ``/drive:<tên>,<đường dẫn>``.
+    Directories are forwarded as drives in the session; FreeRDP receives them via
+    the ``/drive:<name>,<path>`` flag.
     """
 
     DYNAMIC = "DynamicDrives"
@@ -153,9 +154,10 @@ class DevicesDialog(_SettingsDialog):
         self.ports.set_active(settings.redirectcomports)
         self.cameras.set_active(settings.camerastoredirect.strip() == "*")
 
-        # Chuyển tiếp camera chỉ có ở FreeRDP mới. Bản đang cài không hỗ trợ thì
-        # vẫn giữ giá trị trong .rdp (round-trip) nhưng vô hiệu hoá ô, kèm giải
-        # thích, để không cho bấm rồi lặng lẽ không tác dụng.
+        # Camera redirection exists only in newer FreeRDP. If the installed build
+        # doesn't support it, still keep the value in the .rdp (round-trip) but
+        # disable the checkbox, with an explanation, so it isn't clickable and
+        # silently ineffective.
         if not freerdp.supports("camera"):
             self.cameras.set_sensitive(False)
             self.cameras.set_tooltip_text(
@@ -163,13 +165,13 @@ class DevicesDialog(_SettingsDialog):
                 "The value is still kept in the .rdp file when you save."
             )
 
-        # ------------------------------------------------------------ ổ đĩa
+        # ------------------------------------------------------------ drives
         drives = c.vbox()
         self.all_drives = c.check("Drives that I plug in _later")
         self.all_drives.connect("toggled", self._on_all_drives)
         drives.pack_start(self.all_drives, False, False, 0)
 
-        self.store = Gtk.ListStore(bool, str, str)   # chọn?, tên, đường dẫn
+        self.store = Gtk.ListStore(bool, str, str)   # selected?, name, path
         view = Gtk.TreeView(model=self.store)
         view.set_headers_visible(False)
         toggle = Gtk.CellRendererToggle()
@@ -194,7 +196,7 @@ class DevicesDialog(_SettingsDialog):
         self.body.pack_start(c.group("Drives and folders", drives), True, True, 0)
         self._fill_drives()
 
-    # ------------------------------------------------------------------ ổ đĩa
+    # ------------------------------------------------------------------ drives
 
     def _fill_drives(self) -> None:
         selected = self.settings.drives
@@ -267,7 +269,7 @@ class GatewayDialog(_SettingsDialog):
         (S.GW_DISABLED, "Do not use an RD Gateway server"),
     ]
 
-    # gatewaycredentialssource — chữ lấy nguyên văn từ mstsc.
+    # gatewaycredentialssource — text taken verbatim from mstsc.
     CRED_SOURCE = [
         (S.GW_CRED_NTLM, "Ask for password (NTLM)"),
         (S.GW_CRED_SMARTCARD, "Smart card"),
@@ -280,7 +282,7 @@ class GatewayDialog(_SettingsDialog):
 
         conn = c.vbox()
         current = settings.gatewayusagemethod
-        # Bypass-local là biến thể của "luôn dùng", radio vẫn nằm ở mục đó.
+        # Bypass-local is a variant of "always use", so the radio stays on that item.
         radio_value = S.GW_ALWAYS if current == S.GW_BYPASS_LOCAL else current
         self._usage = _RadioGroup(self.USAGE, radio_value)
         conn.pack_start(self._usage, False, False, 0)
@@ -309,9 +311,9 @@ class GatewayDialog(_SettingsDialog):
             c.field_row("_User name:", self.username, labels), False, False, 0
         )
         logon.pack_start(c.field_row("_Domain:", self.domain, labels), False, False, 0)
-        # Logon method: mstsc cho chọn giữa mật khẩu và smart card. FreeRDP chỉ
-        # làm được nhánh mật khẩu, nhưng khoá vẫn phải round-trip đúng để file
-        # .rdp mang sang Windows không mất thiết lập.
+        # Logon method: mstsc lets you choose between password and smart card.
+        # FreeRDP can only do the password path, but the key must still round-trip
+        # correctly so a .rdp file carried to Windows keeps the setting.
         self.cred_source = c.combo(self.CRED_SOURCE)
         c.combo_set(self.cred_source, settings.gatewaycredentialssource)
         logon.pack_start(
@@ -345,16 +347,16 @@ class GatewayDialog(_SettingsDialog):
 
 
 # --------------------------------------------------------------------------
-# Đăng nhập
+# Credentials
 # --------------------------------------------------------------------------
 
 
 def split_user_domain(raw: str) -> tuple[str, str]:
-    """Tách ô tên đăng nhập thành (user, domain).
+    """Split the user-name field into (user, domain).
 
-    Nhận hai cách viết của Windows: ``DOMAIN\\user`` và ``user@domain`` (UPN).
-    Xét ``\\`` trước; không có mới xét ``@``, để ``user@corp.example.com`` không
-    bị cắt nhầm khi cũng có dấu ``\\`` đâu đó.
+    Accepts both Windows forms: ``DOMAIN\\user`` and ``user@domain`` (UPN).
+    Checks ``\\`` first; only then ``@``, so ``user@corp.example.com`` isn't split
+    wrongly when a ``\\`` also appears somewhere.
     """
     raw = raw.strip()
     if "\\" in raw:
@@ -374,9 +376,9 @@ def ask_credentials(
     error: str | None = None,
     allow_save: bool = True,
 ) -> tuple[str, str, str, bool] | None:
-    """Hỏi thông tin đăng nhập.
+    """Ask for credentials.
 
-    Trả về (username, domain, password, ghi nhớ) hoặc None nếu người dùng huỷ.
+    Returns (username, domain, password, remember) or None if the user cancels.
     """
     dialog = Gtk.Dialog(
         title="Windows Security", transient_for=parent, modal=True
@@ -416,8 +418,8 @@ def ask_credentials(
     pass_entry.set_text(password or "")
     pass_entry.set_activates_default(True)
 
-    # Nút con mắt hiện/ẩn mật khẩu, đặt trong chính ô nhập như mstsc và các hộp
-    # đăng nhập hiện đại. Bấm là lật qua lại, đổi luôn icon.
+    # An eye button to show/hide the password, placed inside the entry itself
+    # like mstsc and modern login boxes. Clicking toggles it and swaps the icon.
     pass_entry.set_icon_from_icon_name(
         Gtk.EntryIconPosition.SECONDARY, "view-reveal-symbolic"
     )
@@ -446,10 +448,11 @@ def ask_credentials(
     remember.set_sensitive(allow_save)
     body.pack_start(remember, False, False, 0)
 
-    # "Use a different account": mstsc cho đổi tài khoản ngay tại chỗ thay vì
-    # bắt quay lại tab General. Ở đây nghĩa là xoá trắng hai ô rồi để con trỏ ở
-    # ô tên đăng nhập; bỏ tick Remember me vì mật khẩu đã lưu là của tài khoản
-    # cũ, không phải của tài khoản sắp gõ.
+    # "Use a different account": mstsc lets you switch accounts on the spot
+    # rather than forcing you back to the General tab. Here it means clearing both
+    # fields and putting the cursor in the user-name field; untick Remember me
+    # because the saved password belongs to the old account, not the one about to
+    # be typed.
     def use_other_account(_button):
         user_entry.set_text("")
         pass_entry.set_text("")
@@ -463,7 +466,7 @@ def ask_credentials(
 
     dialog.get_content_area().add(body)
     dialog.show_all()
-    # Đã có tài khoản mà chưa có mật khẩu thì nhảy thẳng vào ô mật khẩu.
+    # With an account already filled but no password, jump straight to the password field.
     other.set_visible(bool(st.display_username))
     if st.display_username and not (password or ""):
         pass_entry.grab_focus()
@@ -477,14 +480,14 @@ def ask_credentials(
 
 
 # --------------------------------------------------------------------------
-# Cảnh báo chứng chỉ
+# Certificate warning
 # --------------------------------------------------------------------------
 
 
 def ask_trust_certificate(parent, cert: ServerCert) -> tuple[bool, bool]:
-    """Hỏi có kết nối dù chứng chỉ đáng ngờ không.
+    """Ask whether to connect despite a suspicious certificate.
 
-    Trả về (đồng ý kết nối, ghi nhớ máy này).
+    Returns (agree to connect, remember this computer).
     """
     dialog = Gtk.Dialog(
         title="Remote Desktop Connection",
@@ -554,7 +557,7 @@ def ask_trust_certificate(parent, cert: ServerCert) -> tuple[bool, bool]:
 
 
 # --------------------------------------------------------------------------
-# Thông báo
+# Notifications
 # --------------------------------------------------------------------------
 
 

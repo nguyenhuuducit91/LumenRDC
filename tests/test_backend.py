@@ -1,13 +1,13 @@
-"""Backend GDK phải được chốt *trước* khi có ai import GTK.
+"""The GDK backend must be locked in *before* anyone imports GTK.
 
-``from gi.repository import Gtk`` mở display ngay lúc import (override GTK 3
-của PyGObject gọi ``Gtk.init_check`` khi nạp module), nên đặt ``GDK_BACKEND``
-sau đó là vô tác dụng: GDK đã chọn xong backend. Lỗi này từng làm chế độ nhúng
-không bao giờ bật trên phiên Wayland — thanh kết nối lặng lẽ quay về floatbar
-của FreeRDP.
+``from gi.repository import Gtk`` opens the display at import time (PyGObject's
+GTK 3 override calls ``Gtk.init_check`` when the module loads), so setting
+``GDK_BACKEND`` after that has no effect: GDK has already picked its backend.
+This bug once made embedded mode never turn on in a Wayland session — the
+connection bar silently fell back to FreeRDP's floatbar.
 
-Test dưới đây dựng một module ``gi`` giả để ghi lại giá trị ``GDK_BACKEND``
-đúng khoảnh khắc ứng dụng import gi lần đầu.
+The test below builds a fake ``gi`` module to record the value of
+``GDK_BACKEND`` at the exact moment the app first imports gi.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 class BackendIsChosenBeforeGtkImportTest(unittest.TestCase):
     def _run(self, env_extra: dict[str, str]) -> str:
-        """Chạy `python -m lumenrdc_app` với gi giả; trả về GDK_BACKEND lúc import."""
+        """Run `python -m lumenrdc_app` with a fake gi; return GDK_BACKEND at import time."""
         with tempfile.TemporaryDirectory() as tmp:
             record = os.path.join(tmp, "backend.txt")
             os.makedirs(os.path.join(tmp, "gi"))
@@ -35,7 +35,7 @@ class BackendIsChosenBeforeGtkImportTest(unittest.TestCase):
                         import os
                         with open({record!r}, "w") as fh:
                             fh.write(os.environ.get("GDK_BACKEND", ""))
-                        raise ImportError("gi giả — dừng ở đây là đủ")
+                        raise ImportError("fake gi — stopping here is enough")
                         """
                     )
                 )
@@ -52,7 +52,7 @@ class BackendIsChosenBeforeGtkImportTest(unittest.TestCase):
                 text=True,
                 timeout=60,
             )
-            # gi giả ném ImportError -> ứng dụng báo thiếu GTK rồi trả 1.
+            # The fake gi raises ImportError -> the app reports missing GTK and returns 1.
             self.assertEqual(proc.returncode, 1, proc.stderr)
             with open(record) as fh:
                 return fh.read()
@@ -68,10 +68,10 @@ class BackendIsChosenBeforeGtkImportTest(unittest.TestCase):
         self.assertEqual(got, "wayland")
 
     def test_backend_module_never_imports_gi(self):
-        """Import gi ở đây là tự đá vào chân mình — chốt lại bằng test.
+        """Importing gi here would shoot ourselves in the foot — lock it with a test.
 
-        Soi cây cú pháp chứ không grep chuỗi: docstring của module có nhắc tới
-        ``gi.repository`` để giải thích lý do, và nhắc thì không sao.
+        Inspect the syntax tree rather than grepping strings: the module's
+        docstring mentions ``gi.repository`` to explain why, and a mention is fine.
         """
         import ast
 
@@ -87,7 +87,7 @@ class BackendIsChosenBeforeGtkImportTest(unittest.TestCase):
 
         self.assertFalse(
             [name for name in imported if name == "gi" or name.startswith("gi.")],
-            f"backend.py không được import gi, đang có: {imported}",
+            f"backend.py must not import gi, but has: {imported}",
         )
 
 

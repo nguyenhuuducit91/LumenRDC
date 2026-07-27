@@ -1,23 +1,24 @@
 /*
- * style.css — ép metric và màu của cửa sổ cho gần với Remote Desktop
- * Connection trên Windows 11.
+ * style.css — force the window's metrics and colors close to Remote Desktop
+ * Connection on Windows 11.
  *
- * Chỉ nạp khi biến môi trường MSTSC_NATIVE_THEME KHÔNG bật (xem app.py).
- * Ưu tiên nạp là STYLE_PROVIDER_PRIORITY_APPLICATION nên vẫn thấp hơn CSS do
- * người dùng đặt tay, và không đụng tới theme của các ứng dụng khác.
+ * Only loaded when the LUMENRDC_NATIVE_THEME environment variable is NOT set
+ * (see app.py). The load priority is STYLE_PROVIDER_PRIORITY_APPLICATION so it
+ * still sits below the user's hand-written CSS, and doesn't touch other apps'
+ * themes.
  *
- * Chỉ có một bảng màu: bản sáng của Windows 11. mstsc không có dark mode nên
- * ta cũng không — desktop để theme tối thì app vẫn sáng, và app.py ép luôn
- * theme GTK về bản sáng cho riêng tiến trình này để popup combo, tree, thanh
- * cuộn… không lệch tông.
+ * Only one palette: the Windows 11 light look. mstsc has no dark mode, so
+ * neither do we — on a dark desktop theme the app stays light, and app.py also
+ * forces the GTK theme to its light variant for this process only, so popup
+ * combos, trees and scrollbars don't clash.
  *
- * Font: mstsc dùng Segoe UI 9pt. Trên Linux thường không có Segoe UI; ta khai
- * báo cả chuỗi fallback metric-compatible (Selawik — MIT) rồi tới Noto Sans /
- * Cantarell. Cài `fonts-selawik` để giống gần như tuyệt đối.
+ * Font: mstsc uses Segoe UI 9pt. Linux usually lacks Segoe UI; we declare a
+ * metric-compatible fallback chain (Selawik — MIT) then Noto Sans / Cantarell.
+ * Install `fonts-selawik` for a near-perfect match.
  */
 
-/* Toàn bộ cửa sổ ứng dụng: nền xám sáng của hộp thoại Windows 11, font hệ
- * thống 9pt-equivalent (~12px). */
+/* The whole app window: the Windows 11 dialog's light gray background, the
+ * 9pt-equivalent system font (~12px). */
 window.lumenrdc,
 window.lumenrdc .background {
     background-color: #f3f3f3;
@@ -26,7 +27,7 @@ window.lumenrdc .background {
     font-size: 12px;
 }
 
-/* Ô nhập và combo: nền trắng, viền mảnh, bo góc nhẹ đúng kiểu Win11. */
+/* Entries and combos: white background, thin border, the slight Win11 rounding. */
 window.lumenrdc entry,
 window.lumenrdc combobox entry {
     background-color: #ffffff;
@@ -42,18 +43,19 @@ window.lumenrdc combobox entry:focus {
     border-color: #0067c0;      /* accent xanh Windows 11 */
 }
 
-/* Nút mũi tên của combo. Không có rule này nó rơi vào "button" bên dưới và
- * lĩnh min-width 75px, thành một ô trắng rỗng to bằng nút Save nằm cạnh ô
- * nhập. Specificity phải cao hơn "window.lumenrdc button:not(.titlebutton)" nên
- * dùng combobox + .combo. */
+/* The combo's arrow button. Without this rule it falls under "button" below and
+ * gets min-width 75px, becoming an empty white box as wide as the Save button
+ * next to the entry. The specificity must beat
+ * "window.lumenrdc button:not(.titlebutton)", so use combobox + .combo. */
 window.lumenrdc combobox button.combo {
     min-width: 24px;
     min-height: 22px;
     padding: 0 6px;
 }
 
-/* Combo có ô nhập (Computer): mũi tên dính liền ô nhập thành một khối, chỉ ô
- * nhập bo góc trái và nút bo góc phải — đúng kiểu combo của Windows. */
+/* The combo with an entry (Computer): the arrow is joined to the entry as one
+ * block, only the entry rounds on the left and the button on the right — the
+ * Windows combo style. */
 window.lumenrdc combobox.lumen-combo-entry entry.combo {
     border-top-right-radius: 0;
     border-bottom-right-radius: 0;
@@ -73,9 +75,9 @@ window.lumenrdc combobox.lumen-combo-entry button.combo:hover {
     background-color: #f0f6fc;
 }
 
-/* Nút thường: cao ~23px, bo góc, nền xám nhạt.
- * :not(.titlebutton) — không đụng tới nút thu nhỏ/phóng to/đóng trên thanh tiêu
- * đề, để chúng giữ nguyên kiểu mặc định của hệ điều hành. */
+/* Ordinary buttons: ~23px tall, rounded, light gray background.
+ * :not(.titlebutton) — don't touch the minimize/maximize/close buttons on the
+ * title bar, so they keep the OS's default style. */
 window.lumenrdc button:not(.titlebutton) {
     border-radius: 4px;
     padding: 3px 12px;
@@ -101,7 +103,7 @@ window.lumenrdc button:not(.titlebutton):disabled {
     background-color: #f5f5f5;
 }
 
-/* Nút Kết nối (suggested-action): nền xanh accent, chữ trắng. */
+/* The Connect button (suggested-action): accent blue background, white text. */
 window.lumenrdc button.suggested-action {
     background-color: #0067c0;
     background-image: none;
@@ -118,14 +120,14 @@ window.lumenrdc button.suggested-action:active {
     background-color: #005ba1;
 }
 
-/* Nút toggle "Hiện/Ẩn tuỳ chọn": phẳng, giống một liên kết hơn là nút. */
+/* The "Show/Hide Options" toggle: flat, more like a link than a button. */
 window.lumenrdc togglebutton {
     border-radius: 4px;
     min-height: 23px;
     padding: 3px 8px;
 }
 
-/* Tiêu đề group-box (Gtk.Frame label): đậm, hơi xanh đậm như Win11. */
+/* Group-box titles (Gtk.Frame label): bold, slightly dark blue like Win11. */
 window.lumenrdc frame > label {
     color: #003a66;
     font-weight: bold;
@@ -137,8 +139,9 @@ window.lumenrdc frame > border {
     border-radius: 6px;
 }
 
-/* Notebook (5 tab): thanh tab liền mạch với nội dung, tab đang chọn nổi lên.
- * Phủ nền cho cả trang nội dung để không lộ nền theme (tránh lệch sáng/tối). */
+/* Notebook (5 tabs): the tab strip flows into the content, the selected tab
+ * stands out. Fill the content page's background so the theme's doesn't show
+ * through (avoiding a light/dark clash). */
 window.lumenrdc notebook,
 window.lumenrdc notebook > stack {
     background-color: #f3f3f3;
@@ -161,30 +164,31 @@ window.lumenrdc notebook > header > tabs > tab:checked {
     border-bottom-color: #ffffff;
 }
 
-/* Tiêu đề lớn "Remote Desktop / Connection" ở đầu cửa sổ. */
+/* The large "Remote Desktop / Connection" title at the top of the window. */
 window.lumenrdc .lumen-title {
     color: #003a66;
 }
 
-/* Dòng chú thích chữ nhỏ, mờ. */
+/* Small, dimmed caption lines. */
 window.lumenrdc .dim-label {
     color: #6a6a6a;
 }
 
 /* -------------------------------------------------------------------------
- * Thanh kết nối của phiên nhúng (chế độ MSTSC_EMBED) — dải xanh ở đỉnh cửa sổ
- * phiên, dựng theo connection bar của mstsc: ghim ở trái, tên máy ở giữa, ba
- * nút cửa sổ ở phải.
+ * The embedded session's connection bar (LUMENRDC_EMBED mode) — a blue strip at
+ * the top of the session window, built after mstsc's connection bar: pin on the
+ * left, host name in the middle, the three window buttons on the right.
  *
- * Mọi rule ở đây phải bắt đầu bằng "window.lumenrdc" cho đủ specificity: các rule
- * "window.lumenrdc button:not(.titlebutton)" bên trên nặng hơn ".lumen-connection-
- * bar button", nên nếu viết ngắn thì nút trên thanh lại lĩnh nền xám và
- * min-width 75px của nút thường.
+ * Every rule here must start with "window.lumenrdc" for enough specificity: the
+ * "window.lumenrdc button:not(.titlebutton)" rules above outweigh
+ * ".lumen-connection-bar button", so a shorter selector would leave the bar's
+ * buttons with the ordinary button's gray background and min-width 75px.
  * ------------------------------------------------------------------------- */
-/* Thanh sống trong một cửa sổ riêng nổi trên cửa sổ phiên (ConnectionBarWindow):
- * cửa sổ X11 của FreeRDP luôn vẽ đè widget GTK cùng toplevel, nên thanh nằm
- * chung sẽ bị phủ và mất luôn khả năng bấm. Nền cửa sổ đó phải trong suốt để
- * hai góc bo tròn không lộ ra nền xám. */
+/* The bar lives in a separate window floating over the session window
+ * (ConnectionBarWindow): FreeRDP's X11 window always draws over GTK widgets in
+ * the same toplevel, so a bar sharing it would be covered and lose all clicks.
+ * That window's background must be transparent so the two rounded corners don't
+ * reveal the gray background. */
 window.lumenrdc.lumen-connection-window,
 window.lumenrdc.lumen-connection-window decoration {
     background-color: transparent;
@@ -192,8 +196,8 @@ window.lumenrdc.lumen-connection-window decoration {
     box-shadow: none;
 }
 
-/* Bản thân thanh: dải ngắn nằm giữa, bo tròn hai góc dưới — hình dáng của
- * connection bar trong mstsc. */
+/* The bar itself: a short centered strip with the two bottom corners rounded —
+ * the shape of mstsc's connection bar. */
 window.lumenrdc .lumen-connection-bar {
     background-color: #0067c0;
     background-image: linear-gradient(to bottom, #2a8ee0, #0067c0);
@@ -205,9 +209,9 @@ window.lumenrdc .lumen-connection-bar {
     min-width: 360px;
 }
 
-/* Font: lấy đúng bộ chữ và cỡ chữ của phần còn lại trong ứng dụng thay vì để
- * theme GTK tự quyết — thanh này nằm cạnh màn hình từ xa nên lệch font là thấy
- * ngay. */
+/* Font: take the same typeface and size as the rest of the app rather than
+ * letting the GTK theme decide — this bar sits next to the remote screen, so a
+ * mismatched font is immediately noticeable. */
 window.lumenrdc .lumen-connection-bar,
 window.lumenrdc .lumen-connection-bar label,
 window.lumenrdc .lumen-connection-bar button {
@@ -221,7 +225,7 @@ window.lumenrdc .lumen-connection-bar label.lumen-connection-title {
     padding: 0 10px;
 }
 
-/* Nút bấm trên thanh cũng bo góc dưới cho khớp mép dải. */
+/* The bar's buttons round their bottom corners too, to match the strip's edge. */
 window.lumenrdc .lumen-connection-bar button.lumen-close {
     border-bottom-right-radius: 6px;
 }
@@ -248,24 +252,25 @@ window.lumenrdc .lumen-connection-bar togglebutton:checked {
     background-color: #005ba1;
 }
 
-/* Nút đóng phiên: hover đỏ như nút X của Windows. */
+/* The session close button: red on hover, like Windows' X button. */
 window.lumenrdc .lumen-connection-bar button.lumen-close:hover {
     background-color: #c42b1c;
 }
 
 /* -------------------------------------------------------------------------
- * Tab About. Dựng lại hộp thoại About của RichNote: dải đầu gradient xanh,
- * mấy dòng liên hệ bấm được, khối ủng hộ nền cam nhạt.
+ * The About tab: a blue gradient header strip, clickable contact rows, and a
+ * support block on a light orange background.
  *
- * GTK3 CSS không có text-transform/letter-spacing, phần chữ đã lo bằng Pango
- * markup bên tabs/about.py; ở đây chỉ còn màu nền, bo góc và khoảng đệm.
+ * GTK3 CSS has no text-transform/letter-spacing, so the text is handled with
+ * Pango markup in tabs/about.py; here it's only background color, rounding and
+ * padding.
  * ------------------------------------------------------------------------- */
 window.lumenrdc .lumen-about-hero {
     background-image: linear-gradient(135deg, #5b93f6 0%, #2f6fdb 55%, #2357b6 100%);
     border-radius: 16px;
 }
 
-/* Chữ trong dải đầu luôn trắng, kể cả ở biến thể tối. */
+/* Text in the header strip is always white, even in the dark variant. */
 window.lumenrdc .lumen-about-hero label {
     color: #ffffff;
 }
@@ -276,27 +281,27 @@ window.lumenrdc .lumen-about-logo {
     padding: 8px;
 }
 
-/* Chip phiên bản: nền trắng mờ trên nền gradient. */
+/* The version chip: a translucent white background over the gradient. */
 window.lumenrdc .lumen-about-ver {
     background-color: alpha(#ffffff, 0.22);
     border-radius: 999px;
     padding: 2px 11px;
 }
 
-/* Tiêu đề nhỏ trên mỗi khối. */
+/* The small heading above each block. */
 window.lumenrdc .lumen-about-h3 {
     color: #5a5a5a;
     padding: 0 2px;
 }
 
-/* Thẻ chứa các dòng liên hệ. */
+/* The card that holds the contact rows. */
 window.lumenrdc .lumen-about-card {
     background-color: #ffffff;
     border: 1px solid #e3e3e3;
     border-radius: 12px;
 }
 
-/* Dòng liên hệ: phẳng, chỉ sáng lên khi rê chuột. */
+/* A contact row: flat, only lighting up on hover. */
 window.lumenrdc button.lumen-about-row:not(.titlebutton),
 window.lumenrdc .lumen-about-row {
     background-color: transparent;

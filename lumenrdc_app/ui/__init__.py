@@ -1,9 +1,9 @@
-"""Giao diện GTK3 — hộp thoại kết nối và các tab tuỳ chọn.
+"""The GTK3 interface — the connection dialog and the options tabs.
 
-Mỗi tab là một widget có hai phương thức ``load(settings)`` và
-``store(settings)``: nạp giá trị lên widget và ghi ngược về model. Cửa sổ
-chính gọi ``store`` trước khi Connect hoặc Save, nên model luôn là bản sao
-đúng của những gì người dùng thấy.
+Each tab is a widget with two methods, ``load(settings)`` and
+``store(settings)``: load values onto the widgets and write them back to the
+model. The main window calls ``store`` before Connect or Save, so the model is
+always an accurate copy of what the user sees.
 """
 
 import gi

@@ -1,14 +1,15 @@
-"""Hồ sơ kết nối theo từng máy — nhớ lại toàn bộ thiết lập của lần trước.
+"""Per-machine connection profiles — recall the entire setup from last time.
 
-mstsc trên Windows chỉ nhớ danh sách máy đã kết nối (MRU) và ghi cấu hình gần
-nhất vào ``Default.rdp``; chọn lại một máy cũ thì mọi tuỳ chọn vẫn là của lần
-kết nối trước đó, không phải của riêng máy ấy. Ở đây ta làm nhỉnh hơn: mỗi máy
-một file .rdp trong ``~/.config/mstsc/profiles``, nên chọn máy trong ô thả
-xuống là điền lại đúng tên đăng nhập, độ phân giải, thiết bị chuyển tiếp… của
-lần trước với chính máy đó.
+mstsc on Windows only remembers the list of connected machines (MRU) and writes
+the most recent configuration to ``Default.rdp``; reselecting an old machine
+still gives you the options from the previous connection, not that machine's own.
+Here we do a bit better: one .rdp file per machine in
+``~/.config/lumenrdc/profiles``, so picking a machine from the drop-down refills
+the exact user name, resolution, redirected devices… from last time with that
+same machine.
 
-Mật khẩu **không** nằm trong file này. Nó vẫn đi vào keyring qua
-:mod:`~lumenrdc_app.creds`, khoá theo (máy, tài khoản, miền).
+The password is **not** in this file. It still goes into the keyring via
+:mod:`~lumenrdc_app.creds`, keyed by (host, account, domain).
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ import re
 from .config import config_dir
 from .settings import Settings
 
-# Ký tự an toàn cho tên file; phần còn lại thay bằng "_".
+# Characters safe for a file name; everything else is replaced with "_".
 _UNSAFE = re.compile(r"[^a-z0-9._-]+")
 
 
@@ -28,7 +29,7 @@ def profiles_dir() -> str:
 
 
 def slug(host: str) -> str:
-    """Tên file cho một máy: thường hoá, bỏ ký tự lạ, chặn tên rỗng/hiểm."""
+    """A file name for a machine: lowercased, odd characters dropped, empty/unsafe names guarded."""
     name = _UNSAFE.sub("_", (host or "").strip().lower()).strip("._-")
     return name[:80] or "unnamed"
 
@@ -42,18 +43,18 @@ def exists(host: str) -> bool:
 
 
 def save(st: Settings) -> bool:
-    """Ghi hồ sơ cho máy trong ``st``. True nếu ghi được.
+    """Write the profile for the machine in ``st``. True if it was written.
 
-    Gọi sau mỗi lần kết nối thành công. Lỗi ghi đĩa bị nuốt: không nhớ được
-    thiết lập là bất tiện, không phải lý do để chặn người dùng.
+    Called after each successful connection. Disk errors are swallowed: not
+    remembering settings is inconvenient, not a reason to block the user.
     """
     host = st.host
     if not host:
         return False
     try:
         os.makedirs(profiles_dir(), exist_ok=True)
-        # dump() đổi rdp.path; giữ lại để cửa sổ chính không tưởng người dùng
-        # đang mở file hồ sơ.
+        # dump() changes rdp.path; keep it so the main window doesn't think the
+        # user has a profile file open.
         keep = st.rdp.path
         st.rdp.dump(path_for(host))
         st.rdp.path = keep
@@ -63,15 +64,15 @@ def save(st: Settings) -> bool:
 
 
 def load(host: str) -> Settings | None:
-    """Đọc hồ sơ đã lưu của một máy, hoặc None nếu chưa có / hỏng."""
+    """Read a machine's saved profile, or None if there's none / it's corrupt."""
     if not host:
         return None
     try:
         st = Settings.load(path_for(host))
     except OSError:
         return None
-    # Hồ sơ là giá trị khởi đầu, không phải file người dùng đang soạn: Save vẫn
-    # phải hỏi tên như với một kết nối mới.
+    # A profile is a starting value, not a file the user is editing: Save must
+    # still ask for a name as it would for a new connection.
     st.rdp.path = None
     st.full_address = host
     return st
@@ -86,7 +87,7 @@ def delete(host: str) -> bool:
 
 
 def hosts() -> list[str]:
-    """Các máy đã có hồ sơ, mới lưu nhất đứng đầu."""
+    """The machines that have a profile, most recently saved first."""
     try:
         entries = os.listdir(profiles_dir())
     except OSError:

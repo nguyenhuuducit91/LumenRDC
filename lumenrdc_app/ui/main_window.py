@@ -1,9 +1,9 @@
-"""Cửa sổ chính — hộp thoại kết nối.
+"""The main window — the connection dialog.
 
-Ban đầu chỉ hiện ô "Máy tính" và "Tên đăng nhập"; bấm "Hiện tuỳ chọn" mới
-mở ra năm tab tuỳ chọn, cộng thêm tab About. Hai chế độ
-dùng widget riêng nên khi chuyển qua lại ta ghi model rồi nạp lại — model là
-nơi duy nhất giữ sự thật.
+At first it shows only the "Computer" and "User name" fields; pressing "Show
+Options" opens the five options tabs plus the About tab. The two modes use
+separate widgets, so when switching between them we store the model and reload
+it — the model is the single source of truth.
 """
 
 from __future__ import annotations
@@ -34,11 +34,11 @@ from .tabs import (
 COLLAPSED_SIZE = (430, -1)
 EXPANDED_SIZE = (470, 620)
 
-# mstsc hỏi lại mật khẩu tối đa ba lần rồi mới bỏ cuộc; lần đầu tính luôn vào
-# đây nên còn hai lần gõ lại.
+# mstsc re-asks for the password up to three times before giving up; the first
+# attempt counts here, leaving two retries.
 MAX_AUTH_ATTEMPTS = 3
 
-# Dòng đỏ trong hộp thoại credential khi máy chủ từ chối, nguyên văn mstsc.
+# The red line in the credential dialog when the server refuses, verbatim from mstsc.
 AUTH_FAILED_MESSAGE = "The credentials did not work. Please try again."
 
 
@@ -55,18 +55,18 @@ class MainWindow(Gtk.ApplicationWindow):
         super().__init__(application=application, title=APP_NAME)
         self.settings = settings or Settings.new_default()
         self.session: Session | None = None
-        self._session_window = None      # cửa sổ phiên nhúng (chế độ LUMENRDC_EMBED)
-        self._bar_window = None          # thanh kết nối nổi khi FreeRDP tự mở cửa sổ
-        self._remote = None              # cửa sổ FreeRDP nhìn qua X11
-        # Chế độ /public: không đụng tới keyring lẫn lịch sử máy đã kết nối.
+        self._session_window = None      # embedded session window (LUMENRDC_EMBED mode)
+        self._bar_window = None          # floating connection bar when FreeRDP opens its own window
+        self._remote = None              # FreeRDP's window, seen over X11
+        # /public mode: don't touch the keyring or the connected-machines history.
         self.public = public
         self._connecting = False
-        # Cờ chống đệ quy: nạp hồ sơ -> load_settings -> đổ lại combo -> phát
-        # tín hiệu "changed" -> lại nạp hồ sơ.
+        # Recursion guard: load profile -> load_settings -> refill combo -> emit
+        # "changed" -> load profile again.
         self._applying_profile = False
-        # Đếm số lần thử đăng nhập của lần kết nối hiện tại, và vân tay chứng
-        # chỉ đã duyệt — hỏi lại mật khẩu thì dùng lại, khỏi kiểm chứng chỉ lần
-        # nữa (người dùng đã đồng ý rồi).
+        # Count login attempts for the current connection, and the certificate
+        # fingerprint already approved — on a password re-ask, reuse it and skip
+        # re-checking the certificate (the user already agreed).
         self._auth_attempts = 0
         self._fingerprint: str | None = None
 
@@ -82,8 +82,10 @@ class MainWindow(Gtk.ApplicationWindow):
         self.info.set_no_show_all(True)
         self.info_label = c.label("")
         self.info.get_content_area().add(self.info_label)
-        self.info.connect("response", lambda bar, _r: bar.hide())
+        self.info.connect("response", self._on_info_response)
         self.info.set_show_close_button(True)
+        self._update_url: str | None = None      # the update bar's "View" link
+        self._update_button = None               # the "View" button, added once
         root.pack_start(self.info, False, False, 0)
 
         root.pack_start(self._build_header(), False, False, 0)
@@ -113,10 +115,10 @@ class MainWindow(Gtk.ApplicationWindow):
         self.connect("key-press-event", self._on_key_press)
         self.simple.load(self.settings)
 
-    # ------------------------------------------------------------------ dựng UI
+    # ------------------------------------------------------------------ build UI
 
     def _apply_style_classes(self) -> None:
-        """Đánh dấu cửa sổ để style.css nhận diện. Chỉ có một bảng màu sáng."""
+        """Tag the window so style.css can recognize it. Only one light palette."""
         c.apply_theme_class(self)
 
     def _build_header(self) -> Gtk.Widget:
@@ -150,7 +152,7 @@ class MainWindow(Gtk.ApplicationWindow):
         self.set_default(self.connect_btn)
         return box
 
-    # ------------------------------------------------------------ đổi chế độ
+    # ------------------------------------------------------------ mode switch
 
     def _on_toggle_options(self, button) -> None:
         expanded = button.get_active()
@@ -158,7 +160,7 @@ class MainWindow(Gtk.ApplicationWindow):
             self.simple.store(self.settings)
             self.load_settings(self.settings)
             self.simple.hide()
-            # show_all() không làm gì nếu no_show_all còn bật, nên gỡ cờ trước.
+            # show_all() does nothing while no_show_all is set, so clear the flag first.
             self.notebook.set_no_show_all(False)
             self.notebook.show_all()
             button.set_label("Hide _Options")
@@ -179,7 +181,7 @@ class MainWindow(Gtk.ApplicationWindow):
     # ----------------------------------------------------------- model <-> UI
 
     def load_settings(self, st: Settings) -> None:
-        """Nạp model lên toàn bộ giao diện."""
+        """Load the model onto the entire interface."""
         self.settings = st
         for tab, _title in self.tabs:
             tab.load(st)
@@ -187,20 +189,20 @@ class MainWindow(Gtk.ApplicationWindow):
         self._update_title()
 
     def store_settings(self) -> None:
-        """Ghi những gì đang hiển thị về model."""
+        """Store what's currently displayed back into the model."""
         if self.options_shown:
             for tab, _title in self.tabs:
                 tab.store(self.settings)
         else:
             self.simple.store(self.settings)
 
-    # ------------------------------------------------------- hồ sơ theo máy
+    # ------------------------------------------------------- per-machine profiles
 
     def apply_profile(self, host: str) -> bool:
-        """Chọn một máy trong ô thả xuống: nạp lại thiết lập đã lưu của máy đó.
+        """Pick a machine from the drop-down: reload that machine's saved settings.
 
-        Điền cả tên đăng nhập và (nếu keyring có) mật khẩu, nên chọn xong chỉ
-        cần bấm Connect. Chưa có hồ sơ thì giữ nguyên những gì đang nhập.
+        Fills in the user name and (if the keyring has it) the password, so after
+        picking you just press Connect. With no profile, keep whatever is typed.
         """
         if self._applying_profile or self.public or not host:
             return False
@@ -216,13 +218,14 @@ class MainWindow(Gtk.ApplicationWindow):
             self._applying_profile = False
         return True
 
-    # ------------------------------------------------- quản lý hồ sơ / lịch sử
+    # ------------------------------------------------- profile / history management
 
     def export_profile(self, host: str) -> None:
-        """Xuất hồ sơ của một máy ra file .rdp bình thường.
+        """Export a machine's profile to an ordinary .rdp file.
 
-        Nạp hồ sơ lên giao diện trước rồi mới mở hộp thoại lưu: người dùng thấy
-        đúng thứ sắp ghi ra, và file sinh ra dùng lại được ở nơi khác.
+        Load the profile onto the interface before opening the save dialog: the
+        user sees exactly what's about to be written, and the resulting file is
+        reusable elsewhere.
         """
         if not profiles.exists(host):
             self.notify(f"No saved settings for {host}.")
@@ -231,7 +234,7 @@ class MainWindow(Gtk.ApplicationWindow):
             self.on_save_as()
 
     def forget_profile(self, host: str) -> bool:
-        """Xoá hồ sơ của một máy (có hỏi). Không đụng tới lịch sử."""
+        """Delete a machine's profile (with confirmation). Doesn't touch the history."""
         if not dialogs.ask_yes_no(
             self,
             "Delete saved settings",
@@ -246,7 +249,7 @@ class MainWindow(Gtk.ApplicationWindow):
         return True
 
     def forget_host(self, host: str) -> bool:
-        """Bỏ một máy khỏi danh sách, kèm hồ sơ và mật khẩu của nó."""
+        """Remove a machine from the list, along with its profile and password."""
         if not dialogs.ask_yes_no(
             self,
             "Remove from the list",
@@ -265,7 +268,7 @@ class MainWindow(Gtk.ApplicationWindow):
         return True
 
     def _refresh_host_lists(self) -> None:
-        """Vẽ lại ô Computer ở cả hai chế độ sau khi danh sách máy đổi."""
+        """Redraw the Computer field in both modes after the machine list changes."""
         current = self.settings.full_address
         self.simple.refresh_hosts(current)
         for tab, _title in self.tabs:
@@ -274,7 +277,7 @@ class MainWindow(Gtk.ApplicationWindow):
                 refresh(current)
 
     def remember_profile(self) -> None:
-        """Lưu thiết lập hiện tại thành hồ sơ của máy đang nhập."""
+        """Save the current settings as the profile of the machine being entered."""
         if self.public:
             return
         profiles.save(self.settings)
@@ -290,7 +293,7 @@ class MainWindow(Gtk.ApplicationWindow):
             self.set_title(APP_NAME)
 
     def notify(self, message: str) -> None:
-        """Dải thông báo mỏng ở đầu cửa sổ, tự ẩn sau vài giây."""
+        """A thin notification bar at the top of the window, auto-hiding after a few seconds."""
         self.info_label.set_text(message)
         self.info.set_message_type(Gtk.MessageType.INFO)
         self.info.show()
@@ -301,6 +304,31 @@ class MainWindow(Gtk.ApplicationWindow):
         if self.info_label.get_text() == message:
             self.info.hide()
         return False
+
+    # Response id for the "View" button of the new-version bar.
+    _RESPONSE_VIEW_UPDATE = 1001
+
+    def _on_info_response(self, bar, response) -> None:
+        if response == self._RESPONSE_VIEW_UPDATE and self._update_url:
+            try:
+                Gtk.show_uri_on_window(self, self._update_url, Gtk.get_current_event_time())
+            except Exception:
+                pass
+        bar.hide()
+
+    def show_update_banner(self, version: str, url: str) -> None:
+        """A "new version" bar at the top of the window, with a View button that
+        opens the download page. Doesn't auto-hide — the user closes it or presses View."""
+        self._update_url = url
+        if self._update_button is None:
+            self._update_button = self.info.add_button(
+                "View", self._RESPONSE_VIEW_UPDATE
+            )
+        self.info_label.set_text(f"LumenRDC {version} is available.")
+        self.info.set_message_type(Gtk.MessageType.INFO)
+        self.info.show()
+        self.info_label.show()
+        self._update_button.show()
 
     # -------------------------------------------------------------- file .rdp
 
@@ -378,13 +406,14 @@ class MainWindow(Gtk.ApplicationWindow):
                 self, "Cannot save file", f"{path}\n\n{exc.strerror or exc}"
             )
             return
-        # Lưu file cũng là lưu hồ sơ của máy đó: lần sau chọn máy trong ô thả
-        # xuống là có lại nguyên thiết lập, kèm tên đăng nhập và mật khẩu.
+        # Saving a file also saves that machine's profile: next time you pick the
+        # machine from the drop-down, the full settings come back, with user name
+        # and password.
         self.remember_profile()
         self._update_title()
         self.notify(f"Saved {os.path.basename(path)}.")
 
-    # --------------------------------------------------------------- trợ giúp
+    # --------------------------------------------------------------- help
 
     def _on_help(self, _button) -> None:
         binary_line = "FreeRDP was not found on this computer."
@@ -417,7 +446,7 @@ class MainWindow(Gtk.ApplicationWindow):
         dialog.run()
         dialog.destroy()
 
-    # ------------------------------------------------------------- kết nối
+    # ------------------------------------------------------------- connect
 
     def on_connect(self) -> None:
         if self._connecting or (self.session and self.session.is_running):
@@ -446,7 +475,7 @@ class MainWindow(Gtk.ApplicationWindow):
         self.connect_btn.set_sensitive(False)
         self._check_certificate()
 
-    # -- bước 1: chứng chỉ ---------------------------------------------------
+    # -- step 1: certificate -------------------------------------------------
 
     def _check_certificate(self) -> None:
         st = self.settings
@@ -465,7 +494,7 @@ class MainWindow(Gtk.ApplicationWindow):
                 result["cert"] = certs.fetch(host, port)
             except certs.CertError as exc:
                 result["error"] = str(exc)
-            except OSError as exc:                    # lỗi mạng ngoài dự tính
+            except OSError as exc:                    # unexpected network error
                 result["error"] = str(exc)
             GLib.idle_add(done)
 
@@ -491,8 +520,8 @@ class MainWindow(Gtk.ApplicationWindow):
                 )
                 self._reset_connect()
                 return
-            # Không lấy được chứng chỉ (máy chủ cũ, mạng chặn...) — để FreeRDP
-            # tự kiểm tra như bình thường.
+            # Couldn't fetch the certificate (old server, blocked network...) —
+            # let FreeRDP check it as usual.
             self._ask_credentials(None)
             return
 
@@ -501,7 +530,7 @@ class MainWindow(Gtk.ApplicationWindow):
             return
 
         if not cert.problems:
-            # Chứng chỉ hợp lệ và khớp tên: không có gì để cảnh báo.
+            # Valid certificate matching the name: nothing to warn about.
             self._ask_credentials(cert.fingerprint)
             return
 
@@ -524,7 +553,7 @@ class MainWindow(Gtk.ApplicationWindow):
             certs.trust(cert.host, cert.port, cert.fingerprint)
         self._ask_credentials(cert.fingerprint)
 
-    # -- bước 2: thông tin đăng nhập ----------------------------------------
+    # -- step 2: credentials -------------------------------------------------
 
     def _ask_credentials(self, fingerprint: str | None) -> None:
         st = self.settings
@@ -555,7 +584,7 @@ class MainWindow(Gtk.ApplicationWindow):
 
         self._start_session(fingerprint)
 
-    # -- bước 3: chạy FreeRDP ------------------------------------------------
+    # -- step 3: run FreeRDP -------------------------------------------------
 
     def _start_session(self, fingerprint: str | None) -> None:
         st = self.settings
@@ -564,32 +593,33 @@ class MainWindow(Gtk.ApplicationWindow):
         if not self.public:
             config.add_recent(st.full_address)
             self._save_default_rdp()
-            # Nhớ nguyên thiết lập của lần kết nối này cho riêng máy đó.
+            # Remember this connection's full settings for that machine.
             self.remember_profile()
 
-        # Chế độ nhúng: mở cửa sổ phiên riêng của app, lấy XID rồi truyền cho
-        # FreeRDP qua /parent-window. Không lấy được XID thì lùi về cửa sổ rời.
+        # Embedded mode: open the app's own session window, get its XID and pass
+        # it to FreeRDP via /parent-window. If the XID can't be obtained, fall
+        # back to a separate window.
         parent_xid: int | None = None
         if embed.should_embed(st):
             parent_xid = self._open_embedded_window(st)
         elif embed.wants_embed():
-            # Không nhúng được thì nói rõ lý do, đừng để người dùng ngồi đoán.
+            # If it can't embed, say why plainly rather than leaving the user guessing.
             if st.use_multimon:
                 reason = (
-                    'đang bật "Use all my monitors" — phiên nhúng chỉ dùng được '
-                    "một màn hình"
+                    '"Use all my monitors" is on — an embedded session can only '
+                    "use one monitor"
                 )
             else:
                 reason = (
-                    f"backend {'X11' if embed.backend_is_x11() else 'không phải X11'}, "
-                    f"Gtk.Socket {'có' if embed.socket_available() else 'thiếu'}"
+                    f"backend {'X11' if embed.backend_is_x11() else 'not X11'}, "
+                    f"Gtk.Socket {'present' if embed.socket_available() else 'missing'}"
                 )
-            print(f"lumenrdc: không nhúng phiên ({reason}).", file=sys.stderr)
+            print(f"lumenrdc: not embedding the session ({reason}).", file=sys.stderr)
 
-        # Thanh kết nối là của ứng dụng trong hai trường hợp: phiên nhúng, và
-        # phiên do FreeRDP tự mở nhưng ta điều khiển được cửa sổ của nó qua
-        # X11. Cả hai đều cần tắt grab chuột của FreeRDP, nếu không thanh hiện
-        # ra mà bấm không ăn — xem build_args.
+        # The connection bar is the app's own in two cases: an embedded session,
+        # and a session FreeRDP opens itself but whose window we can control over
+        # X11. Both need FreeRDP's mouse grab turned off, otherwise the bar shows
+        # but its buttons don't respond — see build_args.
         detached_bar = (
             parent_xid is None
             and st.display_connection_bar
@@ -598,8 +628,8 @@ class MainWindow(Gtk.ApplicationWindow):
         own_bar = parent_xid is not None or detached_bar
         if parent_xid is None and st.display_connection_bar and not detached_bar:
             print(
-                "lumenrdc: thiếu xprop (gói x11-utils) nên dùng floatbar của "
-                "FreeRDP thay cho thanh kết nối của ứng dụng.",
+                "lumenrdc: xprop (the x11-utils package) is missing, so using "
+                "FreeRDP's floatbar instead of the app's connection bar.",
                 file=sys.stderr,
             )
 
@@ -624,22 +654,22 @@ class MainWindow(Gtk.ApplicationWindow):
         if detached_bar:
             self._attach_detached_bar(st)
 
-        # Cửa sổ ẩn đi trong lúc phiên chạy; giữ ứng dụng sống bằng hold() để
-        # GTK không coi là hết việc.
+        # The window hides while the session runs; keep the app alive with hold()
+        # so GTK doesn't consider it finished.
         app = self.get_application()
         if app is not None:
             app.hold()
         self.hide()
 
     def _open_embedded_window(self, st: Settings) -> int | None:
-        """Mở cửa sổ phiên nhúng và trả về XID của ô cắm, hoặc None nếu hỏng."""
+        """Open the embedded session window and return the socket's XID, or None on failure."""
         app = self.get_application()
         window = embed.SessionWindow(
             app,
             freerdp.default_window_title(st),
             on_disconnect=self._on_embed_disconnect,
-            # Tab Display quyết định: mở thẳng toàn màn hình, và thanh kết nối
-            # có ghim sẵn hay tự ẩn.
+            # The Display tab decides: open straight into full screen, and whether
+            # the connection bar starts pinned or auto-hides.
             fullscreen=st.fullscreen,
             pinned=st.pin_connection_bar or not st.display_connection_bar,
         )
@@ -653,37 +683,38 @@ class MainWindow(Gtk.ApplicationWindow):
         self._session_window = window
         return xid
 
-    # -- thanh kết nối khi FreeRDP tự mở cửa sổ (multimon) -------------------
+    # -- connection bar when FreeRDP opens its own window (multimon) ---------
 
     def _attach_detached_bar(self, st: Settings) -> None:
-        """Dựng thanh kết nối nổi trên cửa sổ do FreeRDP mở.
+        """Build a connection bar floating over the window FreeRDP opens.
 
-        Cửa sổ đó chỉ xuất hiện sau khi bắt tay xong nên phải dò lại nhiều lần;
-        dò được rồi thì thanh bám theo và nút bấm điều khiển nó qua X11.
+        That window only appears after the handshake completes, so it must be
+        polled repeatedly; once found, the bar follows it and its buttons control
+        it over X11.
         """
         bar = embed.ConnectionBar(
             freerdp.default_window_title(st),
             pinned=st.pin_connection_bar,
             on_disconnect=self._on_embed_disconnect_detached,
             on_minimize=self._on_detached_minimize,
-            # Không có nút toàn màn hình: cửa sổ là của FreeRDP, đổi
-            # _NET_WM_STATE từ bên ngoài thì nó không nghe (nó tự giữ trạng
-            # thái bên trong), còn gửi Ctrl+Alt+Enter bằng XTEST thì dưới
-            # XWayland phím đi theo focus của compositor chứ không tới đúng
-            # cửa sổ — đã đo cả hai. Phím tắt Ctrl+Alt+Enter của chính FreeRDP
-            # vẫn dùng được, đó mới là đường chắc chắn.
+            # No full-screen button: the window belongs to FreeRDP, changing
+            # _NET_WM_STATE from outside isn't heard (it keeps the state
+            # internally), and sending Ctrl+Alt+Enter via XTEST under XWayland
+            # delivers the key to the compositor's focus rather than the right
+            # window — both measured. FreeRDP's own Ctrl+Alt+Enter shortcut still
+            # works, and that's the reliable path.
             allow_fullscreen=False,
         )
         window = embed.ConnectionBarWindow(None, bar, anchor=self._detached_anchor)
         self._bar_window = window
         self._remote = None
         self._remote_tries = 0
-        # 500ms trong lúc còn dò cho nhanh thấy cửa sổ; thấy rồi thì giãn ra
-        # 1 giây vì mỗi vòng là hai tiến trình xprop.
+        # 500ms while still searching, to find the window quickly; once found,
+        # stretch to 1 second since each round is two xprop processes.
         GLib.timeout_add(500, self._poll_remote_window)
 
     def _poll_remote_window(self) -> bool:
-        """Dò cửa sổ FreeRDP, rồi giữ thanh khớp với trạng thái của nó."""
+        """Find FreeRDP's window, then keep the bar in sync with its state."""
         if self.session is None or self._bar_window is None:
             return False
 
@@ -693,7 +724,7 @@ class MainWindow(Gtk.ApplicationWindow):
                 self._remote = remote_window.RemoteWindow.find_for_pid(pid)
             self._remote_tries += 1
             if self._remote is None:
-                # ~15 giây: đủ cho cả bắt tay chậm, quá thì thôi không dò nữa.
+                # ~15 seconds: enough for even a slow handshake, then stop polling.
                 return self._remote_tries < 30
             self._bar_window.show_bar()
             GLib.timeout_add_seconds(1, self._poll_remote_window)
@@ -711,10 +742,11 @@ class MainWindow(Gtk.ApplicationWindow):
         return True
 
     def _detached_anchor(self):
-        """(x, y, rộng) để đặt thanh: mép trên màn hình chính, như mstsc.
+        """(x, y, width) to place the bar: the top edge of the primary monitor, like mstsc.
 
-        Bám theo cửa sổ FreeRDP thì với nhiều màn hình thanh rơi đúng vào chỗ
-        nối giữa hai màn hình, nên chọn màn hình chính cho dễ nhìn.
+        Anchoring to FreeRDP's window means that with multiple monitors the bar
+        lands right at the seam between two of them, so pick the primary monitor
+        for legibility.
         """
         display = Gdk.Display.get_default()
         monitor = None
@@ -744,19 +776,19 @@ class MainWindow(Gtk.ApplicationWindow):
             self._remote = None
 
     def _on_embed_disconnect(self, _window) -> None:
-        # Người dùng bấm ngắt trên thanh kết nối của cửa sổ nhúng.
+        # The user pressed disconnect on the embedded window's connection bar.
         if self.session is not None:
             self.session.stop()
 
     def _on_session_status(self, message: str) -> None:
-        # Gọi từ luồng đọc stderr của Session — đẩy về main thread rồi hiện dải
-        # thông báo. Cửa sổ chính đang ẩn lúc phiên chạy, nhưng dải InfoBar vẫn
-        # hiện lại khi phiên kết thúc và người dùng quay về; nếu phiên nhúng thì
-        # dải nằm sẵn trên cửa sổ phiên.
+        # Called from Session's stderr-reading thread — hop to the main thread and
+        # show the notification bar. The main window is hidden while the session
+        # runs, but the InfoBar reappears when the session ends and the user
+        # returns; for an embedded session the bar is already on the session window.
         GLib.idle_add(self.notify, message)
 
     def _on_session_exit(self, code: int, message: str | None) -> None:
-        # Gọi từ luồng nền của Session.
+        # Called from Session's background thread.
         GLib.idle_add(self._on_session_exit_main, code, message)
 
     def _on_session_exit_main(self, code: int, message: str | None) -> bool:
@@ -768,7 +800,7 @@ class MainWindow(Gtk.ApplicationWindow):
             app.release()
         self.show()
         self.present()
-        # Sai mật khẩu: mstsc hỏi lại ngay chứ không đẩy ra màn hình lỗi chung.
+        # Wrong password: mstsc re-asks immediately rather than showing a generic error screen.
         if code == freerdp.EXIT_AUTH_FAILED and self._retry_credentials():
             return False
         if message:
@@ -776,10 +808,11 @@ class MainWindow(Gtk.ApplicationWindow):
         return False
 
     def _retry_credentials(self) -> bool:
-        """Hỏi lại tài khoản/mật khẩu sau khi máy chủ từ chối.
+        """Re-ask for account/password after the server refuses.
 
-        True nghĩa là đã mở lại phiên; False thì để luồng cũ báo lỗi. Hết lượt
-        thì thôi, đừng để người dùng bị hỏi mãi — quá tam ba bận như mstsc.
+        True means the session was restarted; False lets the old path report the
+        error. When the attempts run out, stop — don't keep asking forever, three
+        strikes like mstsc.
         """
         if self._auth_attempts >= MAX_AUTH_ATTEMPTS:
             return False
@@ -801,8 +834,8 @@ class MainWindow(Gtk.ApplicationWindow):
             if remember and password:
                 creds.save(st, password)
             else:
-                # Mật khẩu cũ đã sai: bỏ luôn khỏi keyring, kẻo lần sau lại tự
-                # điền đúng cái sai ấy.
+                # The old password was wrong: drop it from the keyring, so next
+                # time it doesn't auto-fill that same wrong value.
                 creds.delete(st)
 
         self._connecting = True
@@ -815,22 +848,22 @@ class MainWindow(Gtk.ApplicationWindow):
         self.connect_btn.set_sensitive(True)
 
     def _save_default_rdp(self) -> None:
-        """Ghi cấu hình lần cuối vào Default.rdp, giống mstsc."""
+        """Write the last configuration to Default.rdp, like mstsc."""
         if self.settings.path:
             return
         try:
             path = config.default_rdp_path()
             os.makedirs(os.path.dirname(path), exist_ok=True)
             self.settings.rdp.dump(path)
-            self.settings.rdp.path = None      # vẫn coi là kết nối chưa đặt tên
+            self.settings.rdp.path = None      # still treated as an unnamed connection
         except OSError:
             pass
 
-    # --------------------------------------------------------------- đóng cửa
+    # --------------------------------------------------------------- closing
 
     def _on_key_press(self, _widget, event) -> bool:
-        """Esc đóng cửa sổ như hộp thoại mstsc; không đóng khi phiên đang chạy
-        (để _on_delete hỏi xác nhận trước)."""
+        """Esc closes the window like the mstsc dialog; doesn't close while a
+        session is running (so _on_delete can ask for confirmation first)."""
         if event.keyval == Gdk.KEY_Escape:
             self.close()
             return True
@@ -849,7 +882,7 @@ class MainWindow(Gtk.ApplicationWindow):
 
 
 class _SimplePanel(Gtk.Box):
-    """Phần thân khi chưa mở tuỳ chọn: chỉ máy tính và tên đăng nhập."""
+    """The body before options are opened: just the computer and user name."""
 
     def __init__(self, window: MainWindow):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=c.SPACING)
@@ -894,10 +927,10 @@ class _SimplePanel(Gtk.Box):
         st.set_display_username(self.username.get_text())
 
     def _on_computer_changed(self, combo) -> None:
-        """Chọn một máy trong danh sách -> điền lại thiết lập đã lưu của máy đó.
+        """Pick a machine from the list -> refill that machine's saved settings.
 
-        Chỉ phản ứng khi người dùng chọn từ danh sách (``get_active`` khác -1);
-        gõ tay thì active là -1 nên không đụng gì.
+        Only reacts when the user picks from the list (``get_active`` != -1);
+        typing by hand leaves active at -1, so nothing is touched.
         """
         if combo.get_active() < 0:
             return
@@ -905,7 +938,7 @@ class _SimplePanel(Gtk.Box):
 
 
 class _ProgressDialog(Gtk.Dialog):
-    """Hộp thoại "đang xử lý" có nút Huỷ, dùng khi chờ việc chạy ở luồng nền."""
+    """A "working" dialog with a Cancel button, for waiting on a background task."""
 
     def __init__(self, parent, message: str):
         super().__init__(title=APP_NAME, transient_for=parent, modal=True)

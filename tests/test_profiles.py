@@ -1,7 +1,7 @@
-"""Hồ sơ kết nối theo từng máy.
+"""Per-machine connection profiles.
 
-Mọi test đều trỏ XDG_CONFIG_HOME vào thư mục tạm, nên không đụng tới cấu hình
-thật của người đang chạy test.
+Every test points XDG_CONFIG_HOME at a temporary directory, so it doesn't touch
+the real configuration of whoever runs the tests.
 """
 
 from __future__ import annotations
@@ -66,7 +66,7 @@ class SaveLoadTest(ProfileTestCase):
         self.assertIsNotNone(profiles.load("pc.example.COM"))
 
     def test_loaded_profile_is_not_treated_as_an_open_file(self):
-        # Hồ sơ chỉ là giá trị khởi đầu: Save vẫn phải hỏi tên file.
+        # A profile is only a starting value: Save must still ask for a file name.
         profiles.save(self._settings())
         self.assertIsNone(profiles.load("pc.example.com").path)
 
@@ -80,8 +80,8 @@ class SaveLoadTest(ProfileTestCase):
         st = self._settings()
         st.password = "hunter2"
         profiles.save(st)
-        # File .rdp ghi bằng UTF-16 như trên Windows, nên đọc thô rồi soi cả
-        # hai cách mã hoá cho chắc.
+        # The .rdp file is written in UTF-16 like on Windows, so read it raw and
+        # check both encodings to be sure.
         with open(profiles.path_for("pc.example.com"), "rb") as fh:
             raw = fh.read()
         self.assertNotIn(b"hunter2", raw)

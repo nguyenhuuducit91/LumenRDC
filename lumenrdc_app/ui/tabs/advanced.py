@@ -1,4 +1,4 @@
-"""Tab Advanced: xử lý khi xác thực máy chủ thất bại và RD Gateway."""
+"""The Advanced tab: what to do when server authentication fails, and RD Gateway."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from ...settings import Settings
 from .. import common as c
 from ..dialogs import GatewayDialog
 
-# Thứ tự đúng như combo của mstsc, không theo thứ tự giá trị số.
+# The exact order of mstsc's combo, not the numeric value order.
 AUTH_CHOICES = [
     (S.AUTH_WARN, "Warn me"),
     (S.AUTH_DO_NOT_CONNECT, "Do not connect"),
@@ -70,7 +70,7 @@ class AdvancedTab(Gtk.Box):
         self.admin_session = c.check("Connect to ad_min session")
         self.pack_start(self.admin_session, False, False, 0)
 
-    # --------------------------------------------------------------- nạp / ghi
+    # --------------------------------------------------------------- load / store
 
     def load(self, st: Settings) -> None:
         c.combo_set(self.auth_level, st.authentication_level)
@@ -83,7 +83,7 @@ class AdvancedTab(Gtk.Box):
         st.enablecredsspsupport = self.credssp.get_active()
         st.administrative_session = self.admin_session.get_active()
 
-    # ------------------------------------------------------------------ nội bộ
+    # ------------------------------------------------------------------ internal
 
     def _refresh_gateway_summary(self, st: Settings) -> None:
         if st.gatewayusagemethod in (S.GW_ALWAYS, S.GW_IF_NEEDED) and st.gatewayhostname:

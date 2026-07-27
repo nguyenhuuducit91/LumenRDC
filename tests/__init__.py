@@ -1,13 +1,13 @@
-"""Bộ test tự động.
+"""The automated test suite.
 
-Chạy từ thư mục gốc của dự án:
+Run from the project root:
 
     python3 -m unittest discover -s tests -t .
 
-Phần kiểm chứng cần một máy Windows thật (đăng nhập NLA, clipboard hai chiều,
-âm thanh, nhiều màn hình…) nằm ngoài phạm vi các test này — xem docs/plan.md.
+The verification that needs a real Windows host (NLA logon, two-way clipboard,
+audio, multiple monitors…) is out of scope for these tests — see docs/plan.md.
 
-Chạy bằng ``python3 run_tests.py`` để tự ẩn các DeprecationWarning của
-PyGObject hệ thống; ``python3 -m unittest`` vẫn dùng được nhưng sẽ in kèm
-các cảnh báo đó.
+Run with ``python3 run_tests.py`` to auto-suppress the system PyGObject
+DeprecationWarnings; ``python3 -m unittest`` still works but prints those
+warnings.
 """

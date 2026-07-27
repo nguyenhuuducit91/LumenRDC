@@ -1,8 +1,9 @@
-"""Phase 5 — phần logic thuần của những việc vừa làm.
+"""Phase 5 — the pure-logic parts of the recent work.
 
-Widget GTK thì kiểm bằng tay (và bằng ảnh chụp offscreen); ở đây chỉ canh
-những chỗ hỏng âm thầm: danh sách MRU, mã thoát dẫn tới hỏi lại mật khẩu,
-khoá gateway round-trip, cờ dòng lệnh mới, và desktop action.
+GTK widgets are tested manually (and with offscreen screenshots); here we only
+guard the things that break silently: the MRU list, the exit code that leads to
+a password re-ask, gateway keys round-tripping, the new command-line flags, and
+the desktop action.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from lumenrdc_app.settings import Settings
 
 
 class RecentListTest(unittest.TestCase):
-    """config.remove_recent — mốc 2.2."""
+    """config.remove_recent — milestone 2.2."""
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -34,7 +35,7 @@ class RecentListTest(unittest.TestCase):
         self.assertEqual(config.load_recent(), ["pc-b"])
 
     def test_remove_is_case_insensitive(self):
-        # Windows không phân biệt hoa thường trong tên máy; danh sách cũng vậy.
+        # Windows is case-insensitive for host names; so is the list.
         config.add_recent("PC-A.fabrikam.com")
         self.assertEqual(config.remove_recent("pc-a.FABRIKAM.com"), [])
 
@@ -54,7 +55,7 @@ class RecentListTest(unittest.TestCase):
 
 
 class ProfileListTest(unittest.TestCase):
-    """Máy có hồ sơ được in đậm trong ô Computer — mốc 2.3 lấy dữ liệu ở đây."""
+    """Machines with a profile are bold in the Computer field — milestone 2.3 gets its data here."""
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -83,14 +84,14 @@ class ProfileListTest(unittest.TestCase):
 
 
 class AuthRetryTest(unittest.TestCase):
-    """Mã thoát 134 dẫn tới hỏi lại mật khẩu — mốc 3.2."""
+    """Exit code 134 leads to a password re-ask — milestone 3.2."""
 
     def test_auth_failed_constant_matches_table(self):
         self.assertEqual(freerdp.EXIT_AUTH_FAILED, 134)
         self.assertIn(freerdp.EXIT_AUTH_FAILED, freerdp.EXIT_CODES)
 
     def test_auth_failure_is_not_a_normal_exit(self):
-        # Nếu lọt vào NORMAL_EXIT_CODES thì phiên đóng im lặng, không ai hỏi lại.
+        # If it landed in NORMAL_EXIT_CODES the session would close silently, with no re-ask.
         self.assertNotIn(freerdp.EXIT_AUTH_FAILED, freerdp.NORMAL_EXIT_CODES)
         self.assertIsNotNone(freerdp.describe_exit(freerdp.EXIT_AUTH_FAILED))
 
@@ -102,7 +103,7 @@ class AuthRetryTest(unittest.TestCase):
 
 
 class GatewayCredentialSourceTest(unittest.TestCase):
-    """gatewaycredentialssource ra/vào file .rdp — mốc 3.3."""
+    """gatewaycredentialssource in/out of the .rdp file — milestone 3.3."""
 
     def test_round_trip(self):
         st = Settings.new_default()
@@ -131,7 +132,7 @@ class GatewayCredentialSourceTest(unittest.TestCase):
 
 
 class OpenFlagTest(unittest.TestCase):
-    """Cờ /open cho desktop action — mốc 6.2."""
+    """The /open flag for the desktop action — milestone 6.2."""
 
     def test_both_spellings(self):
         self.assertTrue(parse(["/open"]).open_file)
@@ -141,7 +142,7 @@ class OpenFlagTest(unittest.TestCase):
         self.assertFalse(parse([]).open_file)
 
     def test_does_not_auto_connect(self):
-        # Mở hộp thoại chọn file thì không được kết nối luôn.
+        # Opening the file chooser must not also connect.
         self.assertFalse(parse(["/open"]).auto_connect)
 
     def test_listed_in_usage(self):
@@ -151,7 +152,7 @@ class OpenFlagTest(unittest.TestCase):
 
 
 class DesktopFileTest(unittest.TestCase):
-    """File .desktop — mốc 6.2."""
+    """The .desktop file — milestone 6.2."""
 
     def setUp(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -167,8 +168,8 @@ class DesktopFileTest(unittest.TestCase):
         self.assertIn("[Desktop Action OpenFile]", self.text)
 
     def test_actions_use_the_substituted_launcher(self):
-        # Mọi Exec phải đi qua @EXEC@, kẻo action gọi "mstsc" trần và hỏng khi
-        # ~/.local/bin không nằm trong PATH của phiên desktop.
+        # Every Exec must go through @EXEC@, otherwise the action calls a bare
+        # "mstsc" and breaks when ~/.local/bin isn't in the desktop session's PATH.
         execs = [l for l in self.text.splitlines() if l.startswith("Exec=")]
         self.assertEqual(len(execs), 3)
         for line in execs:
@@ -179,10 +180,10 @@ class DesktopFileTest(unittest.TestCase):
 
 
 class LightThemeOnlyTest(unittest.TestCase):
-    """Chỉ còn một bảng màu sáng — mốc 4.4 chốt lại là bỏ hẳn nhánh tối."""
+    """Only one light palette remains — milestone 4.4 settled on dropping the dark branch."""
 
     def test_no_dark_rules_left_in_css(self):
-        # Rule ".dark" mà còn sót thì thành mã chết: không ai gắn lớp đó nữa.
+        # A leftover ".dark" rule would be dead code: nothing adds that class anymore.
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         with open(
             os.path.join(root, "lumenrdc_app", "ui", "style.css"), encoding="utf-8"
@@ -191,7 +192,7 @@ class LightThemeOnlyTest(unittest.TestCase):
         self.assertNotIn(".dark", css)
 
     def test_theme_class_never_adds_dark(self):
-        # Kể cả khi ai đó vẫn đặt biến MSTSC_DARK theo thói quen của bản 0.x.
+        # Even if someone still sets the MSTSC_DARK variable out of 0.x habit.
         import gi
 
         gi.require_version("Gtk", "3.0")

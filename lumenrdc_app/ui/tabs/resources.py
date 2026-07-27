@@ -1,4 +1,4 @@
-"""Tab Local Resources: âm thanh, bàn phím, thiết bị chuyển tiếp vào phiên."""
+"""The Local Resources tab: audio, keyboard, devices redirected into the session."""
 
 from __future__ import annotations
 
@@ -69,7 +69,7 @@ class LocalResourcesTab(Gtk.Box):
         dev.pack_start(more_btn, False, False, 0)
         self.pack_start(c.group("Local devices and resources", dev), False, False, 0)
 
-    # --------------------------------------------------------------- nạp / ghi
+    # --------------------------------------------------------------- load / store
 
     def load(self, st: Settings) -> None:
         c.combo_set(self.keyboard, st.keyboardhook)
@@ -82,7 +82,7 @@ class LocalResourcesTab(Gtk.Box):
         st.redirectprinters = self.printers.get_active()
         st.redirectclipboard = self.clipboard.get_active()
 
-    # ------------------------------------------------------------------ nội bộ
+    # ------------------------------------------------------------------ internal
 
     def _refresh_audio_summary(self, st: Settings) -> None:
         play = {
@@ -104,6 +104,6 @@ class LocalResourcesTab(Gtk.Box):
 
     def _on_devices(self, _button) -> None:
         st = self.host_window.settings
-        self.store(st)                  # giữ hai checkbox ở tab khỏi bị ghi đè
+        self.store(st)                  # keep the tab's two checkboxes from being overwritten
         if DevicesDialog(self.host_window, st).run_and_apply():
             self.load(st)

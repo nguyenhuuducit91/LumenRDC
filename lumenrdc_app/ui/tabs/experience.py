@@ -1,4 +1,4 @@
-"""Tab Experience: tốc độ đường truyền và các hiệu ứng đánh đổi băng thông."""
+"""The Experience tab: connection speed and the effects that trade off bandwidth."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ from ... import settings as S
 from ...settings import Settings
 from .. import common as c
 
-# settings.py giữ chuỗi tiếng Anh của mstsc; bản dịch để hiển thị nằm ở đây,
-# thứ tự khớp S.CONNECTION_TYPE_LABELS và S.EXPERIENCE_EFFECTS.
+# settings.py keeps mstsc's English strings; the display strings are here, in an
+# order matching S.CONNECTION_TYPE_LABELS and S.EXPERIENCE_EFFECTS.
 CONNECTION_LABELS = [
     (S.CONN_MODEM, "Modem (56 kbps)"),
     (S.CONN_BROADBAND_LOW, "Low-speed broadband (256 kbps – 2 Mbps)"),
@@ -66,7 +66,7 @@ class ExperienceTab(Gtk.Box):
         self.reconnect = c.check("_Reconnect if the connection is dropped")
         self.pack_start(self.reconnect, False, False, 0)
 
-    # --------------------------------------------------------------- nạp / ghi
+    # --------------------------------------------------------------- load / store
 
     def load(self, st: Settings) -> None:
         self._loading = True
@@ -81,23 +81,23 @@ class ExperienceTab(Gtk.Box):
     def store(self, st: Settings) -> None:
         conn = c.combo_get(self.conn_type, S.CONN_AUTODETECT)
         st.connection_type = conn
-        # Hai khoá này mstsc chỉ bật khi để chế độ tự dò.
+        # mstsc only enables these two keys in auto-detect mode.
         st.networkautodetect = conn == S.CONN_AUTODETECT
         st.bandwidthautodetect = conn == S.CONN_AUTODETECT
         for i, btn in enumerate(self.effects):
             st.set_effect(i, btn.get_active())
         st.autoreconnection_enabled = self.reconnect.get_active()
 
-    # ------------------------------------------------------------------ nội bộ
+    # ------------------------------------------------------------------ internal
 
     def _on_conn_type(self, combo) -> None:
-        """Đổi tốc độ thì áp preset hiệu ứng, y như mstsc."""
+        """Changing the speed applies the effect preset, just like mstsc."""
         if self._loading:
             return
         conn = c.combo_get(combo, S.CONN_AUTODETECT)
         preset = S.EXPERIENCE_PRESETS.get(conn)
         if preset is None:
-            return                       # "tự dò": giữ nguyên lựa chọn hiện có
+            return                       # "auto-detect": keep the current choices
         self._loading = True
         try:
             for btn, enabled in zip(self.effects, preset):

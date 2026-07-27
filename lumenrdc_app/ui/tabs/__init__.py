@@ -1,4 +1,4 @@
-"""Sáu tab của hộp thoại mstsc."""
+"""The six tabs of the dialog."""
 
 from .about import AboutTab
 from .advanced import AdvancedTab

@@ -1,14 +1,15 @@
-"""Lấy chứng chỉ của máy chủ RDP và ghi nhớ máy đã được tin cậy.
+"""Fetch the RDP server's certificate and remember trusted hosts.
 
-mstsc hiện cảnh báo "The identity of the remote computer cannot be verified"
-*trước khi* gửi thông tin đăng nhập, kèm nút "Don't ask me again". Muốn làm
-được như vậy ta phải tự xem chứng chỉ trước, chứ không thể để FreeRDP hỏi
-giữa chừng qua terminal.
+mstsc shows the warning "The identity of the remote computer cannot be verified"
+*before* sending credentials, with a "Don't ask me again" button. To do the
+same we have to inspect the certificate ourselves first, rather than letting
+FreeRDP ask midway through the terminal.
 
-Cách lấy: mở TCP tới cổng RDP, gửi X.224 Connection Request xin lớp bảo mật
-TLS, rồi bắt tay TLS ngay trên socket đó (MS-RDPBCGR mục 1.3.1.1). Vân tay
-SHA-256 thu được truyền lại cho FreeRDP qua ``/cert:fingerprint`` nên phiên
-thật vẫn được kiểm tra đúng chứng chỉ mà người dùng đã nhìn thấy.
+How: open TCP to the RDP port, send an X.224 Connection Request asking for the
+TLS security layer, then do the TLS handshake right on that socket (MS-RDPBCGR
+§1.3.1.1). The resulting SHA-256 fingerprint is passed back to FreeRDP via
+``/cert:fingerprint`` so the real session still verifies the exact certificate
+the user was shown.
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ from dataclasses import dataclass, field
 
 from .config import config_dir
 
-# Cờ requestedProtocols của RDP Negotiation Request.
+# The requestedProtocols flags of the RDP Negotiation Request.
 PROTOCOL_RDP = 0x00000000
 PROTOCOL_SSL = 0x00000001
 PROTOCOL_HYBRID = 0x00000002
@@ -35,16 +36,16 @@ DEFAULT_TIMEOUT = 10.0
 
 
 class CertError(RuntimeError):
-    """Không lấy được chứng chỉ."""
+    """Could not fetch the certificate."""
 
 
 @dataclass
 class ServerCert:
-    """Thông tin chứng chỉ đủ để dựng hộp thoại cảnh báo."""
+    """Enough certificate information to build the warning dialog."""
 
     host: str
     port: int
-    fingerprint: str                    # SHA-256, chữ thường, dạng hex liền
+    fingerprint: str                    # SHA-256, lowercase, contiguous hex
     der: bytes = b""
     subject: str = ""
     issuer: str = ""
@@ -57,13 +58,13 @@ class ServerCert:
 
     @property
     def fingerprint_display(self) -> str:
-        """Vân tay chia nhóm 2 ký tự, giống cách Windows hiển thị."""
+        """The fingerprint grouped in pairs, the way Windows displays it."""
         fp = self.fingerprint
         return " ".join(fp[i:i + 2] for i in range(0, len(fp), 2)).upper()
 
     @property
     def problems(self) -> list[str]:
-        """Các lý do đáng cảnh báo, theo đúng giọng văn hộp thoại mstsc."""
+        """The reasons worth warning about, in mstsc's dialog wording."""
         out = []
         if self.self_signed:
             out.append(
@@ -104,18 +105,18 @@ def _recv_exactly(sock: socket.socket, count: int) -> bytes:
 
 
 def _read_negotiation_response(sock: socket.socket) -> int:
-    """Trả về selectedProtocol; ném CertError nếu máy chủ từ chối TLS."""
+    """Return selectedProtocol; raise CertError if the server refuses TLS."""
     header = _recv_exactly(sock, 4)
     if header[0] != 0x03:
         raise CertError("The server did not answer with the RDP protocol.")
     total = int.from_bytes(header[2:4], "big")
     body = _recv_exactly(sock, max(total - 4, 0))
-    # body = X.224 CC (7 byte) + tuỳ chọn RDP_NEG_RSP (8 byte)
+    # body = X.224 CC (7 bytes) + optional RDP_NEG_RSP (8 bytes)
     if len(body) < 7 or body[1] != 0xD0:
         raise CertError("The server refused the connection request.")
     neg = body[7:]
     if len(neg) < 8:
-        # Máy chủ chỉ hỗ trợ Standard RDP Security — không có chứng chỉ TLS.
+        # The server only supports Standard RDP Security — no TLS certificate.
         return PROTOCOL_RDP
     if neg[0] == TYPE_RDP_NEG_FAILURE:
         raise CertError(
@@ -128,12 +129,12 @@ def _read_negotiation_response(sock: socket.socket) -> int:
 
 
 # --------------------------------------------------------------------------
-# Lấy chứng chỉ
+# Fetch the certificate
 # --------------------------------------------------------------------------
 
 
 def fetch(host: str, port: int = 3389, timeout: float = DEFAULT_TIMEOUT) -> ServerCert:
-    """Bắt tay TLS với máy chủ RDP và trả về chứng chỉ nó xuất trình."""
+    """Do a TLS handshake with the RDP server and return the certificate it presents."""
     if not host:
         raise CertError("No computer name was entered.")
     try:
@@ -145,10 +146,11 @@ def fetch(host: str, port: int = 3389, timeout: float = DEFAULT_TIMEOUT) -> Serv
 
     with raw:
         raw.settimeout(timeout)
-        # Cổng 3389 mở không có nghĩa là đầu bên kia nói RDP: một port-forward
-        # trỏ vào máy đã tắt sẽ nhận TCP rồi reset ngay. Gói lỗi socket thành
-        # CertError để phía gọi nhận đúng một loại lỗi, kèm câu tiếng Anh của
-        # ứng dụng thay vì "[Errno 104] Connection reset by peer".
+        # An open port 3389 doesn't mean the other end speaks RDP: a port-forward
+        # pointing at a powered-off machine accepts TCP and then resets at once.
+        # Wrap the socket error as a CertError so the caller gets a single error
+        # type with the app's own English wording instead of
+        # "[Errno 104] Connection reset by peer".
         try:
             raw.sendall(_connection_request(PROTOCOL_SSL | PROTOCOL_HYBRID))
             selected = _read_negotiation_response(raw)
@@ -172,8 +174,8 @@ def fetch(host: str, port: int = 3389, timeout: float = DEFAULT_TIMEOUT) -> Serv
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
-        # Máy chủ RDP cũ thường chỉ có TLS 1.0 và bộ mã yếu; ta chỉ đọc chứng
-        # chỉ chứ không truyền dữ liệu nên nới ràng buộc là chấp nhận được.
+        # Old RDP servers often only have TLS 1.0 and weak ciphers; we only read
+        # the certificate and transfer no data, so relaxing the constraints is fine.
         try:
             ctx.set_ciphers("DEFAULT:@SECLEVEL=0")
         except ssl.SSLError:
@@ -201,7 +203,7 @@ def fetch(host: str, port: int = 3389, timeout: float = DEFAULT_TIMEOUT) -> Serv
 
 
 def _describe(cert: ServerCert) -> None:
-    """Điền các trường mô tả; im lặng bỏ qua nếu không phân tích được."""
+    """Fill in the descriptive fields; silently skip if it can't be parsed."""
     if _describe_with_cryptography(cert):
         return
     _describe_with_openssl(cert)
@@ -244,7 +246,7 @@ def _describe_with_cryptography(cert: ServerCert) -> bool:
 
 
 def _describe_with_openssl(cert: ServerCert) -> None:
-    """Đường lui khi thiếu gói cryptography: gọi lệnh openssl."""
+    """Fallback when the cryptography package is missing: call the openssl command."""
     import shutil
 
     if not shutil.which("openssl"):
@@ -284,9 +286,9 @@ def _openssl_cn(dn: str) -> str:
 
 
 def _matches_host(host: str, names: list[str]) -> bool:
-    """So khớp tên máy với CN/SAN, có xử lý wildcard một cấp."""
+    """Match the host name against CN/SAN, handling a single-level wildcard."""
     if not names:
-        return True                     # không biết thì đừng doạ người dùng
+        return True                     # if we don't know, don't scare the user
     host = host.lower().rstrip(".")
     for name in names:
         name = (name or "").lower().rstrip(".")
@@ -301,7 +303,7 @@ def _matches_host(host: str, names: list[str]) -> bool:
 
 
 # --------------------------------------------------------------------------
-# Kho máy chủ đã tin cậy — tương đương "Don't ask me again" của mstsc
+# The trusted-host store — the equivalent of mstsc's "Don't ask me again"
 # --------------------------------------------------------------------------
 
 
@@ -314,7 +316,7 @@ def _entry_key(host: str, port: int) -> str:
 
 
 def load_known_hosts() -> dict[str, str]:
-    """Ánh xạ 'host:port' -> vân tay đã chấp nhận."""
+    """Map 'host:port' -> the accepted fingerprint."""
     out: dict[str, str] = {}
     try:
         with open(known_hosts_path(), encoding="utf-8") as fh:
@@ -335,7 +337,7 @@ def _write_known_hosts(entries: dict[str, str]) -> None:
     path = known_hosts_path()
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
-        fh.write("# mstsc - SHA-256 thumbprints of trusted servers\n")
+        fh.write("# LumenRDC - SHA-256 thumbprints of trusted servers\n")
         for key in sorted(entries):
             fh.write(f"{key} {entries[key]}\n")
     os.replace(tmp, path)
@@ -346,7 +348,7 @@ def is_trusted(host: str, port: int, fingerprint: str) -> bool:
 
 
 def trust(host: str, port: int, fingerprint: str) -> None:
-    """Ghi nhớ vân tay này cho máy chủ; thay thế mục cũ nếu chứng chỉ đổi."""
+    """Remember this fingerprint for the server; replace the old entry if the cert changed."""
     entries = load_known_hosts()
     entries[_entry_key(host, port)] = fingerprint.lower()
     _write_known_hosts(entries)

@@ -1,8 +1,9 @@
-"""Logic quyết định của chế độ nhúng phiên (Phase 4).
+"""The decision logic of embedded-session mode.
 
-Chỉ kiểm phần thuần logic — bật/tắt qua MSTSC_EMBED, ép backend X11, và điều
-kiện can_embed(). Việc nhúng phiên thật (Gtk.Socket + XID + FreeRDP) phải thử
-end-to-end với X11 và một máy chủ RDP, thuộc phần verification thủ công.
+Only the pure logic is tested — the on/off toggle via LUMENRDC_EMBED, forcing
+the X11 backend, and the can_embed() condition. Actually embedding a session
+(Gtk.Socket + XID + FreeRDP) must be tested end-to-end with X11 and an RDP
+server, which is part of manual verification.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ class WantsEmbedTest(unittest.TestCase):
         return mock.patch.dict(os.environ, env, clear=True)
 
     def test_unset_is_on(self):
-        # Mặc định nhúng: chỉ khi nhúng ta mới tự vẽ được thanh kết nối.
+        # Embed by default: only when embedded can we draw the connection bar ourselves.
         with self._with_env(None):
             self.assertTrue(embed.wants_embed())
 
@@ -57,10 +58,10 @@ class ForceX11Test(unittest.TestCase):
             self.assertNotIn("GDK_BACKEND", os.environ)
 
     def test_overrides_a_wayland_backend_from_the_session(self):
-        """Phiên desktop hay đặt sẵn GDK_BACKEND=wayland cho cả hệ thống.
+        """A desktop session often presets GDK_BACKEND=wayland system-wide.
 
-        Tôn trọng nó thì Gtk.Socket không bao giờ dùng được và chế độ nhúng
-        lặng lẽ không bật — đúng lỗi đã gặp trên máy thật.
+        Respecting it means Gtk.Socket can never be used and embedded mode
+        silently doesn't turn on — exactly the bug seen on a real machine.
         """
         env = {"DISPLAY": ":0", "GDK_BACKEND": "wayland"}
         with mock.patch.dict(os.environ, env, clear=True):
@@ -93,7 +94,7 @@ class CanEmbedTest(unittest.TestCase):
              mock.patch.object(embed, "socket_available", return_value=True):
             self.assertTrue(embed.can_embed())
 
-        # Thiếu bất kỳ điều kiện nào -> lùi về cửa sổ rời.
+        # Missing any condition -> fall back to a separate window.
         for wants, x11, sock in [
             (False, True, True),
             (True, False, True),
@@ -106,7 +107,7 @@ class CanEmbedTest(unittest.TestCase):
 
 
 class ShouldEmbedTest(unittest.TestCase):
-    """Nhúng và "Use all my monitors" loại trừ nhau — tính năng thắng."""
+    """Embedding and "Use all my monitors" are mutually exclusive — function wins."""
 
     class _Settings:
         def __init__(self, use_multimon):
@@ -123,27 +124,27 @@ class ShouldEmbedTest(unittest.TestCase):
 
 
 def _gtk_or_skip():
-    """Trả về Gtk nếu mở được màn hình, không thì bảo unittest bỏ qua."""
+    """Return Gtk if a display can be opened, otherwise tell unittest to skip."""
     try:
         import gi
 
         gi.require_version("Gtk", "3.0")
         from gi.repository import Gtk
-    except (ImportError, ValueError) as exc:  # pragma: no cover - máy thiếu GTK
-        raise unittest.SkipTest(f"không có GTK: {exc}") from None
+    except (ImportError, ValueError) as exc:  # pragma: no cover - machine lacks GTK
+        raise unittest.SkipTest(f"no GTK: {exc}") from None
     if not Gtk.init_check()[0]:
-        raise unittest.SkipTest("không mở được màn hình (chạy headless)")
+        raise unittest.SkipTest("can't open a display (running headless)")
     return Gtk
 
 
 class ConnectionBarLayoutTest(unittest.TestCase):
-    """Bố cục thanh kết nối. Cần màn hình thật nên tự bỏ qua khi headless."""
+    """Connection bar layout. Needs a real display, so it self-skips when headless."""
 
     def setUp(self):
         self.Gtk = _gtk_or_skip()
 
     def test_title_is_centred_between_two_equal_sides(self):
-        """Hai bên rộng bằng nhau thì chữ mới nằm đúng tâm thanh."""
+        """Only with equal-width sides does the text sit centered on the bar."""
         bar = embed.ConnectionBar("pc.fabrikam.com - Remote Desktop Connection")
         window = self.Gtk.OffscreenWindow()
         window.add(bar)
@@ -156,7 +157,7 @@ class ConnectionBarLayoutTest(unittest.TestCase):
         self.assertEqual(
             left.get_allocated_width(),
             right.get_allocated_width(),
-            "hai bên lệch nhau thì chữ bị đẩy khỏi tâm",
+            "if the sides differ the text is pushed off-center",
         )
         centre = title.get_allocation().x + title.get_allocated_width() / 2
         self.assertAlmostEqual(centre, bar.get_allocated_width() / 2, delta=1)
@@ -164,11 +165,12 @@ class ConnectionBarLayoutTest(unittest.TestCase):
 
 
 class FullscreenButtonTest(unittest.TestCase):
-    """Nút giữa phải sống sót qua việc cập nhật trạng thái theo chu kỳ.
+    """The middle button must survive periodic state updates.
 
-    Chế độ không nhúng dò trạng thái cửa sổ FreeRDP mỗi nửa giây rồi gọi
-    set_fullscreen_state(). Bản đầu tháo widget con của nút ra và lắp cái mới
-    mỗi lần gọi — nhấn đúng lúc đó là GTK mất luôn cú nhấn, nút "bấm không ăn".
+    Non-embedded mode polls FreeRDP's window state every half second and calls
+    set_fullscreen_state(). An early version detached the button's child and
+    attached a new one on each call — clicking right then made GTK lose the
+    click, so the button "didn't respond".
     """
 
     def setUp(self):
@@ -192,7 +194,7 @@ class FullscreenButtonTest(unittest.TestCase):
             self.assertIs(
                 self.bar.fullscreen_btn.get_child(),
                 icon,
-                "đổi icon phải sửa nội dung, không được thay widget con",
+                "changing the icon must edit the content, not swap the child widget",
             )
 
     def test_clicks_still_land_while_the_state_is_polled(self):
@@ -211,7 +213,7 @@ class FullscreenButtonTest(unittest.TestCase):
 
 
 class HiddenFullscreenButtonTest(unittest.TestCase):
-    """Chế độ multimon: thà không có nút còn hơn có nút bấm không ăn."""
+    """Multimon mode: better no button than one that doesn't respond."""
 
     def setUp(self):
         self.Gtk = _gtk_or_skip()
@@ -219,13 +221,13 @@ class HiddenFullscreenButtonTest(unittest.TestCase):
     def test_button_is_absent_when_not_allowed(self):
         bar = embed.ConnectionBar("pc", allow_fullscreen=False)
         self.assertIsNone(bar.fullscreen_btn)
-        # Ghim + tên máy + hai nút còn lại; không có nút toàn màn hình.
+        # Pin + host name + the other two buttons; no full-screen button.
         right = bar.get_children()[2]
         self.assertEqual(len(right.get_children()), 2)
 
     def test_state_updates_are_harmless_without_the_button(self):
         bar = embed.ConnectionBar("pc", allow_fullscreen=False)
-        bar.set_fullscreen_state(True)      # không được ném lỗi
+        bar.set_fullscreen_state(True)      # must not raise
         bar.set_fullscreen_state(False)
 
     def test_button_is_present_by_default(self):
@@ -240,7 +242,7 @@ class SessionWindowTest(unittest.TestCase):
         self.addCleanup(self.window.destroy)
 
     def test_bar_lives_in_its_own_toplevel(self):
-        """Nằm chung cửa sổ với Gtk.Socket là bị cửa sổ FreeRDP phủ mất."""
+        """Sharing a window with Gtk.Socket means FreeRDP's window covers it."""
         bar_window = self.window.bar_window
         self.assertIsNot(bar_window, self.window)
         self.assertIsInstance(bar_window, self.Gtk.Window)
@@ -248,18 +250,18 @@ class SessionWindowTest(unittest.TestCase):
         self.assertIn(
             self.window.view.bar, bar_window.get_children()
         )
-        # Ô cắm là thứ duy nhất trong cửa sổ phiên.
+        # The socket is the only thing in the session window.
         self.assertEqual(
             self.window.view.get_children(), [self.window.view.socket]
         )
 
     def test_fullscreen_state_comes_from_the_window_manager(self):
-        """Không tự đếm bằng cờ: sự kiện của WM là nguồn sự thật duy nhất."""
+        """Don't self-count with a flag: the WM's events are the single source of truth."""
         from gi.repository import Gdk
 
         def state_event(flags):
-            # PyGObject không cho emit thẳng EventWindowState; dựng một GdkEvent
-            # đúng kiểu rồi điền trường vào.
+            # PyGObject won't let us emit EventWindowState directly; build a
+            # GdkEvent of the right type and fill in its fields.
             event = Gdk.Event.new(Gdk.EventType.WINDOW_STATE)
             event.window_state.new_window_state = flags
             event.window_state.changed_mask = Gdk.WindowState.FULLSCREEN

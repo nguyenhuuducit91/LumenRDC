@@ -1,4 +1,4 @@
-"""Tab General: máy cần kết nối, tên đăng nhập, và các nút mở/lưu file .rdp."""
+"""The General tab: the computer to connect to, the user name, and the open/save .rdp buttons."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from .. import common as c
 
 
 class GeneralTab(Gtk.Box):
-    """``host`` là cửa sổ chính, cần có on_open / on_save / on_save_as."""
+    """``host`` is the main window; it needs on_open / on_save / on_save_as."""
 
     def __init__(self, host):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=c.SPACING)
@@ -51,7 +51,7 @@ class GeneralTab(Gtk.Box):
         )
         self.forget_creds.set_halign(Gtk.Align.START)
         self.forget_creds.set_relief(Gtk.ReliefStyle.NONE)
-        # Chỉ hiện khi thật sự có gì để xoá; show_all() không được đè lên.
+        # Only shown when there's actually something to delete; show_all() must not override it.
         self.forget_creds.set_no_show_all(True)
         logon.pack_start(self.forget_creds, False, False, 0)
 
@@ -81,7 +81,7 @@ class GeneralTab(Gtk.Box):
 
         self.pack_start(c.group("Connection settings", conn), False, False, 0)
 
-    # --------------------------------------------------------------- nạp / ghi
+    # --------------------------------------------------------------- load / store
 
     def load(self, st: Settings) -> None:
         c.fill_host_combo(self.computer, st.full_address)
@@ -106,13 +106,13 @@ class GeneralTab(Gtk.Box):
         st.set_display_username(self.username.get_text())
         st.save_credentials = self.save_creds.get_active()
 
-    # ------------------------------------------------------------------ nội bộ
+    # ------------------------------------------------------------------ internal
 
     def _on_computer_changed(self, combo) -> None:
-        """Chọn máy trong danh sách -> nạp lại hồ sơ đã lưu của máy đó.
+        """Pick a machine from the list -> reload that machine's saved profile.
 
-        ``get_active() < 0`` nghĩa là người dùng đang gõ tay, lúc đó không đụng
-        vào các tab khác.
+        ``get_active() < 0`` means the user is typing by hand, in which case
+        don't touch the other tabs.
         """
         if combo.get_active() < 0:
             return
@@ -134,9 +134,10 @@ class GeneralTab(Gtk.Box):
         self._refresh_forget(st)
         self.host_window.notify("Saved credentials were deleted.")
 
-        # Mật khẩu và thiết lập của một máy thường đi cùng nhau: xoá cái này mà
-        # để lại cái kia là nửa vời. Hỏi riêng thay vì xoá luôn, vì hồ sơ còn
-        # giữ độ phân giải / thiết bị chuyển tiếp mà người dùng có thể muốn giữ.
+        # A machine's password and settings usually go together: deleting one
+        # and leaving the other is half a job. Ask separately rather than
+        # deleting outright, since the profile still holds the resolution /
+        # redirected devices the user may want to keep.
         host = st.host
         if host and profiles.exists(host):
             self.host_window.forget_profile(host)

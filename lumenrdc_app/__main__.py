@@ -1,4 +1,4 @@
-"""Điểm khởi động: ``python3 -m lumenrdc_app [file.rdp] [/v:server] ...``"""
+"""Entry point: ``python3 -m lumenrdc_app [file.rdp] [/v:server] ...``"""
 
 from __future__ import annotations
 
@@ -25,9 +25,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{APP_BRAND} {__version__}")
         return 0
 
-    # PHẢI đứng trước mọi import gi: "from gi.repository import Gtk" mở display
-    # ngay lúc import, đặt GDK_BACKEND sau đó là quá muộn. Module backend cố
-    # tình không đụng tới gi để gọi được ở đây.
+    # MUST come before any gi import: "from gi.repository import Gtk" opens the
+    # display at import time, so setting GDK_BACKEND after that is too late. The
+    # backend module deliberately avoids touching gi so it can be called here.
     from . import backend
 
     backend.force_x11_if_requested()
@@ -47,8 +47,8 @@ def main(argv: list[str] | None = None) -> int:
 
     from .ui.app import Application
 
-    # Gtk.Application tự phân tích argv theo kiểu GNU và sẽ báo lỗi với cú
-    # pháp "/v:..." của mstsc, nên ta đã tách tham số xong và không đưa gì cho nó.
+    # Gtk.Application parses argv GNU-style and would choke on the "/v:..."
+    # syntax, so we've already parsed the arguments and pass it nothing.
     return Application(options).run([])
 
 

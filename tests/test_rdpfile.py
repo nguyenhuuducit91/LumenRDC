@@ -1,7 +1,7 @@
-"""Kiểm chứng 1: file .rdp đi vòng qua ứng dụng rồi trở lại vẫn nguyên vẹn.
+"""Verification 1: a .rdp file round-trips through the app unchanged.
 
-Đây là phần quan trọng nhất của tính tương thích hai chiều với Windows: mở
-một file do mstsc tạo, lưu lại, mở trên Windows vẫn phải chạy y nguyên.
+This is the most important part of two-way compatibility with Windows: open a
+file mstsc created, save it, and it must still run identically on Windows.
 """
 
 from __future__ import annotations
@@ -14,9 +14,9 @@ import unittest
 from lumenrdc_app.rdpfile import MSTSC_KEY_ORDER, RdpFile
 from lumenrdc_app.settings import Settings
 
-# Trích từ một file do mstsc trên Windows 11 xuất ra, kèm vài khoá mà ứng dụng
-# này không có giao diện để sửa (remoteapplication*, loadbalanceinfo) và một
-# khoá hoàn toàn lạ để chắc chắn không khoá nào bị rơi.
+# Excerpted from a file mstsc on Windows 11 exported, plus a few keys this app
+# has no UI to edit (remoteapplication*, loadbalanceinfo) and one entirely
+# unknown key to make sure no key is dropped.
 WINDOWS_FILE = "\r\n".join([
     "screen mode id:i:2",
     "use multimon:i:0",
@@ -52,7 +52,7 @@ def _write(tmpdir: str, text: str, encoding: str, bom: bytes = b"") -> str:
 
 
 class DecodeTest(unittest.TestCase):
-    """mstsc ghi UTF-16LE+BOM, công cụ khác ghi UTF-8 — đọc được cả hai."""
+    """mstsc writes UTF-16LE+BOM, other tools write UTF-8 — read both."""
 
     def _roundtrip(self, encoding: str, bom: bytes = b""):
         with tempfile.TemporaryDirectory() as tmp:
@@ -74,7 +74,7 @@ class DecodeTest(unittest.TestCase):
         self._roundtrip("utf-8")
 
     def test_utf16le_no_bom(self):
-        # Không BOM: nhận ra nhờ mật độ byte NUL.
+        # No BOM: recognized by the density of NUL bytes.
         self._roundtrip("utf-16-le")
 
 
@@ -89,7 +89,7 @@ class WriteFormatTest(unittest.TestCase):
 
         self.assertTrue(raw.startswith(codecs.BOM_UTF16_LE))
         text = raw[2:].decode("utf-16-le")
-        # Mỗi dòng phải xuống dòng kiểu Windows, không có dòng nào chỉ có \n.
+        # Every line must use Windows line endings, with no line ending in just \n.
         self.assertIn("\r\n", text)
         self.assertEqual(text.count("\n"), text.count("\r\n"))
 
@@ -98,13 +98,13 @@ class WriteFormatTest(unittest.TestCase):
         keys = [line.split(":", 1)[0] for line in f.dumps().strip().splitlines()]
         known = [k for k in keys if k in MSTSC_KEY_ORDER]
         self.assertEqual(known, sorted(known, key=MSTSC_KEY_ORDER.index))
-        # Khoá lạ bị đẩy xuống cuối chứ không xen vào giữa.
+        # Unknown keys are pushed to the end, not inserted in the middle.
         self.assertEqual(keys[-1], "khoa-la-hoac-tu-ban-moi")
 
 
 class RoundTripTest(unittest.TestCase):
     def test_nothing_is_lost(self):
-        """Mọi khoá, kiểu và giá trị giữ nguyên sau một vòng đọc–ghi–đọc."""
+        """Every key, type and value is preserved after a read-write-read round."""
         with tempfile.TemporaryDirectory() as tmp:
             src = _write(tmp, WINDOWS_FILE, "utf-16-le", codecs.BOM_UTF16_LE)
             before = RdpFile.load(src)
@@ -118,7 +118,7 @@ class RoundTripTest(unittest.TestCase):
             self.assertEqual(before.type_of(key), after.type_of(key), key)
 
     def test_dpapi_password_blob_is_untouched(self):
-        """password 51 là blob DPAPI của Windows: giữ nguyên, không diễn giải."""
+        """password 51 is Windows' DPAPI blob: preserved, not interpreted."""
         with tempfile.TemporaryDirectory() as tmp:
             src = _write(tmp, WINDOWS_FILE, "utf-16-le", codecs.BOM_UTF16_LE)
             st = Settings.load(src)
@@ -137,7 +137,7 @@ class RoundTripTest(unittest.TestCase):
         self.assertNotIn("khong-duoc-ghi-vao-file", text)
 
     def test_settings_only_adds_defaults(self):
-        """Settings.load phủ mặc định lên file: thêm khoá thì được, mất thì không."""
+        """Settings.load overlays defaults on the file: adding keys is fine, losing them isn't."""
         with tempfile.TemporaryDirectory() as tmp:
             src = _write(tmp, WINDOWS_FILE, "utf-16-le", codecs.BOM_UTF16_LE)
             original = RdpFile.load(src)

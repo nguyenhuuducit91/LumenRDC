@@ -1,4 +1,4 @@
-"""Tab Display: kích thước màn hình phiên, số màu, thanh kết nối."""
+"""The Display tab: session screen size, color depth, connection bar."""
 
 from __future__ import annotations
 
@@ -8,12 +8,12 @@ from ... import settings as S
 from ...settings import Settings
 from .. import common as c
 
-# Nấc cuối cùng của thanh trượt là Full Screen, đúng như mstsc.
+# The last step of the slider is Full Screen, just like mstsc.
 _STEPS = S.RESOLUTION_STEPS
 _FULLSCREEN_INDEX = len(_STEPS)
 
-# settings.py giữ nguyên chuỗi tiếng Anh của mstsc để mô tả format .rdp;
-# phần hiển thị thì dịch ở đây.
+# settings.py keeps mstsc's original English strings to describe the .rdp format;
+# the display strings are localized here.
 COLOR_DEPTH_LABELS = [
     (15, "High Color (15 bit)"),
     (16, "High Color (16 bit)"),
@@ -21,9 +21,9 @@ COLOR_DEPTH_LABELS = [
     (32, "Highest Quality (32 bit)"),
 ]
 
-# Tỷ lệ hiển thị (khoá .rdp "desktopscalefactor"): với màn hình độ phân giải cao,
-# 100% làm chữ và biểu tượng bên máy từ xa bé xíu. Các mức dưới đây trùng với
-# mức DPI Windows cho chọn trong Settings > Display > Scale.
+# Display scaling (the .rdp "desktopscalefactor" key): on a high-resolution
+# display, 100% makes the remote computer's text and icons tiny. The levels below
+# match the DPI levels Windows offers under Settings > Display > Scale.
 SCALE_LABELS = [
     (100, "100% (no scaling)"),
     (125, "125%"),
@@ -67,8 +67,8 @@ class DisplayTab(Gtk.Box):
         disp.pack_start(self.size_label, False, False, 0)
 
         self.multimon = c.check("Use all my _monitors for the remote session")
-        # Đánh đổi có thật, nói thẳng ra thay vì để người dùng thấy giao diện
-        # đổi mà không hiểu vì sao — xem embed.should_embed().
+        # A real trade-off, stated plainly rather than letting the user see the
+        # interface change without knowing why — see embed.should_embed().
         self.multimon.set_tooltip_text(
             "The session spans every monitor. FreeRDP owns the session window "
             "in this mode, so the connection bar has no full-screen button — "
@@ -81,7 +81,7 @@ class DisplayTab(Gtk.Box):
 
         self.pack_start(c.group("Display configuration", disp), False, False, 0)
 
-        # ------------------------------------------------------ Tỷ lệ hiển thị
+        # ------------------------------------------------------ Display scaling
         zoom = c.vbox()
         zoom.pack_start(
             c.label(
@@ -125,7 +125,7 @@ class DisplayTab(Gtk.Box):
         )
         self.pack_start(self.pin_bar, False, False, 0)
 
-    # --------------------------------------------------------------- nạp / ghi
+    # --------------------------------------------------------------- load / store
 
     def load(self, st: Settings) -> None:
         if st.fullscreen:
@@ -146,7 +146,7 @@ class DisplayTab(Gtk.Box):
         index = int(self.scale.get_value())
         if index >= _FULLSCREEN_INDEX:
             st.fullscreen = True
-            # mstsc vẫn giữ lại kích thước cửa sổ gần nhất trong file.
+            # mstsc still keeps the most recent window size in the file.
         else:
             st.fullscreen = False
             st.desktopwidth, st.desktopheight = _STEPS[index]
@@ -158,7 +158,7 @@ class DisplayTab(Gtk.Box):
         st.display_connection_bar = self.connection_bar.get_active()
         st.pin_connection_bar = self.pin_bar.get_active()
 
-    # ------------------------------------------------------------------ nội bộ
+    # ------------------------------------------------------------------ internal
 
     def _on_scale(self, scale) -> None:
         index = int(scale.get_value())
@@ -166,12 +166,12 @@ class DisplayTab(Gtk.Box):
             self.size_label.set_text("Full Screen")
         else:
             w, h = _STEPS[index]
-            # "by" chứ không phải "x": đúng chữ mstsc dùng dưới thanh trượt.
+            # "by", not "x": the exact word mstsc uses under the slider.
             self.size_label.set_text(f"{w} by {h} pixels")
 
 
 def _nearest_step(width: int, height: int) -> int:
-    """Nấc gần nhất với kích thước trong file; file có thể ghi cỡ bất kỳ."""
+    """The step closest to the size in the file; a file may store any size."""
     best, best_delta = 0, None
     for i, (w, h) in enumerate(_STEPS):
         delta = abs(w - width) + abs(h - height)

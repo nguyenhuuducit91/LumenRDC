@@ -9,11 +9,11 @@ Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-3.0, freerdp3-x11 | freerdp2-
 Recommends: libsecret-tools, gir1.2-secret-1, python3-cryptography, x11-utils
 Suggests: openssl
 Homepage: https://github.com/nguyenhuuducit91/LumenRDC
-Description: LumenRDC — trình kết nối máy tính từ xa qua RDP
- Giao diện GTK gọn: ô Computer/User để kết nối nhanh, nút "Show Options" mở ra
- năm tab General / Display / Local Resources / Experience / Advanced khi cần
- chỉnh sâu.
+Description: LumenRDC — a remote desktop (RDP) client
+ A compact GTK interface: Computer/User fields for a quick connection, a "Show
+ Options" button that opens the five tabs — General / Display / Local Resources /
+ Experience / Advanced — when you need deeper settings.
  .
- Giao thức do FreeRDP đảm nhiệm. File .rdp đọc/ghi đúng định dạng chuẩn nên
- dùng chung được với client khác; mật khẩu cất trong keyring của desktop qua
- libsecret.
+ FreeRDP handles the protocol. .rdp files are read and written in the standard
+ format so they interoperate with other clients; passwords are kept in the
+ desktop keyring via libsecret.

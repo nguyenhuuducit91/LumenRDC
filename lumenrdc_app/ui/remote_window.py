@@ -1,23 +1,24 @@
-"""Điều khiển cửa sổ do chính FreeRDP mở (chế độ không nhúng).
+"""Control the window FreeRDP opens itself (non-embedded mode).
 
-Khi bật "Use all my monitors", phiên **không** nhúng được: có ``/parent-window``
-là FreeRDP lấy kích thước cửa sổ cha làm màn hình duy nhất và bỏ qua bố cục
-nhiều màn hình (xem :func:`lumenrdc_app.ui.embed.should_embed`). Cửa sổ lúc đó là
-của FreeRDP, ta không có widget GTK nào cho nó.
+When "Use all my monitors" is on, the session can **not** be embedded: with
+``/parent-window`` FreeRDP takes the parent window's size as its only screen and
+ignores the multi-monitor layout (see :func:`lumenrdc_app.ui.embed.should_embed`).
+The window then belongs to FreeRDP; we have no GTK widget for it.
 
-Vẫn theo dõi và thu nhỏ được: tìm cửa sổ theo ``_NET_WM_PID`` của tiến trình
-con, bọc XID thành ``GdkWindow`` ngoại lai. Nhờ vậy thanh kết nối của ứng dụng
-dùng được ở cả hai chế độ, thay vì phải nhường chỗ cho floatbar của FreeRDP.
+It can still be tracked and minimized: find the window by the child process's
+``_NET_WM_PID`` and wrap the XID as a foreign ``GdkWindow``. That way the app's
+connection bar works in both modes, instead of ceding to FreeRDP's floatbar.
 
-**Không** đảo được chế độ toàn màn hình từ đây. Đổi ``_NET_WM_STATE`` thì
-FreeRDP không nghe vì nó tự giữ trạng thái bên trong, còn gửi Ctrl+Alt+Enter
-bằng XTEST thì dưới XWayland phím đi theo focus của compositor chứ không tới
-đúng cửa sổ ta chỉ định (đã đo). Vì vậy thanh kết nối ở chế độ này không có nút
-toàn màn hình — người dùng dùng Ctrl+Alt+Enter của chính FreeRDP.
+Full screen can **not** be toggled from here. Changing ``_NET_WM_STATE`` isn't
+heard by FreeRDP because it keeps the state internally, and sending
+Ctrl+Alt+Enter via XTEST under XWayland delivers the key to the compositor's
+focus rather than the window we target (measured). So in this mode the connection
+bar has no full-screen button — the user uses FreeRDP's own Ctrl+Alt+Enter.
 
-Cần ``xprop`` (gói ``x11-utils``) để đọc thuộc tính cửa sổ: PyGObject không
-dùng được ``Gdk.property_get`` (introspection không cấp phát nổi tham số ra).
-Thiếu ``xprop`` thì :func:`available` trả False và phía gọi quay về floatbar.
+Needs ``xprop`` (the ``x11-utils`` package) to read window properties: PyGObject
+can't use ``Gdk.property_get`` (introspection can't allocate the out parameter).
+Without ``xprop``, :func:`available` returns False and the caller falls back to
+the floatbar.
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ _XPROP_TIMEOUT = 5
 
 
 def available() -> bool:
-    """Có đủ công cụ để tìm và điều khiển cửa sổ của FreeRDP không."""
+    """Whether the tools to find and control FreeRDP's window are available."""
     if shutil.which("xprop") is None:
         return False
     try:
@@ -42,7 +43,7 @@ def available() -> bool:
 
 
 def _x11_window_class():
-    """GdkX11.X11Window, hoặc None nếu không phải phiên X11."""
+    """GdkX11.X11Window, or None if this isn't an X11 session."""
     try:
         import gi
 
@@ -91,20 +92,20 @@ def _pid_of(xid: int) -> int | None:
 
 
 class RemoteWindow:
-    """Cửa sổ của FreeRDP, nhìn qua GdkWindow ngoại lai."""
+    """FreeRDP's window, seen through a foreign GdkWindow."""
 
     def __init__(self, window: Gdk.Window):
         self.window = window
         self.xid = window.get_xid()
 
-    # ------------------------------------------------------------------ tìm
+    # ------------------------------------------------------------------ find
 
     @classmethod
     def find_for_pid(cls, pid: int) -> "RemoteWindow | None":
-        """Cửa sổ đầu tiên thuộc tiến trình ``pid``; None nếu chưa có.
+        """The first window belonging to process ``pid``; None if none yet.
 
-        FreeRDP mở cửa sổ sau khi bắt tay xong, nên phía gọi phải thử lại vài
-        lần chứ đừng kết luận ngay từ lần đầu.
+        FreeRDP opens its window after the handshake completes, so the caller
+        must retry a few times rather than conclude from the first attempt.
         """
         x11_window = _x11_window_class()
         if x11_window is None:
@@ -121,7 +122,7 @@ class RemoteWindow:
                 return cls(window)
         return None
 
-    # --------------------------------------------------------------- trạng thái
+    # --------------------------------------------------------------- state
 
     @property
     def alive(self) -> bool:
@@ -135,10 +136,10 @@ class RemoteWindow:
         return "_NET_WM_STATE_HIDDEN" in self._state()
 
     def snapshot(self) -> tuple[bool, bool, bool]:
-        """(còn sống, đang thu nhỏ, đang toàn màn hình).
+        """(alive, minimized, fullscreen).
 
-        Đọc gộp một lượt: mỗi thuộc tính hỏi riêng là thêm một tiến trình
-        ``xprop``, mà hàm này chạy theo chu kỳ suốt phiên.
+        Read in one pass: querying each property separately would be another
+        ``xprop`` process, and this function runs periodically for the whole session.
         """
         if self.xid not in _client_list():
             return False, False, False
@@ -151,11 +152,11 @@ class RemoteWindow:
 
     @property
     def rect(self) -> tuple[int, int, int, int]:
-        """(x, y, rộng, cao) trên màn hình."""
+        """(x, y, width, height) on screen."""
         _ok, x, y = self.window.get_origin()
         return x, y, self.window.get_width(), self.window.get_height()
 
-    # ------------------------------------------------------------ điều khiển
+    # ------------------------------------------------------------ control
 
     def iconify(self) -> None:
         self.window.iconify()

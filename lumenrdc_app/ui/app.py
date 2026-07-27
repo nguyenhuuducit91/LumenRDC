@@ -1,4 +1,4 @@
-"""Gtk.Application: dựng Settings ban đầu từ tham số dòng lệnh rồi mở cửa sổ."""
+"""Gtk.Application: build the initial Settings from the command line, then open the window."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from .main_window import MainWindow
 
 class Application(Gtk.Application):
     def __init__(self, options: Options | None = None):
-        # NON_UNIQUE: mstsc cho phép mở nhiều cửa sổ kết nối cùng lúc.
+        # NON_UNIQUE: mstsc allows several connection windows open at once.
         super().__init__(
             application_id=APP_ID, flags=Gio.ApplicationFlags.NON_UNIQUE
         )
@@ -38,11 +38,13 @@ class Application(Gtk.Application):
         if load_error:
             dialogs.show_error(self.window, "Cannot open file", load_error)
         elif self.options.open_file:
-            # Desktop action "Open a connection file...": vào thẳng hộp thoại
-            # chọn file, cửa sổ chính vẫn nằm sau đó.
+            # Desktop action "Open a connection file...": go straight to the file
+            # chooser, with the main window behind it.
             GLib.idle_add(self.window.on_open)
         elif self.options.auto_connect:
             GLib.idle_add(self.window.on_connect)
+
+        _maybe_check_updates(self.window)
 
     def do_startup(self) -> None:
         Gtk.Application.do_startup(self)
@@ -51,12 +53,55 @@ class Application(Gtk.Application):
         _install_css()
 
 
-def _install_css() -> None:
-    """Nạp style.css để ép metric giống Windows 11.
+def _maybe_check_updates(window) -> None:
+    """Check for a new version in a background thread at startup, if the user has
+    it on and more than a day has passed. If a new version (not yet announced) is
+    found, show a bar at the top of the window.
 
-    Bỏ qua nếu LUMENRDC_NATIVE_THEME được đặt (giữ nguyên giao diện GTK gốc) hoặc
-    nếu không có màn hình (chạy test headless). Provider dùng mức APPLICATION
-    nên vẫn thấp hơn CSS người dùng đặt tay và không đụng ứng dụng khác.
+    Everything runs in the background and swallows errors: the update check must
+    never slow down or get in the way of opening the app.
+    """
+    import threading
+    import time
+
+    from .. import config, updates
+
+    if updates.update_disabled() or not config.update_auto_enabled():
+        return
+    if time.time() - config.update_last_check() < updates.CHECK_INTERVAL:
+        return
+
+    def worker():
+        result = updates.check()
+        GLib.idle_add(_apply_update_result, window, result)
+
+    threading.Thread(target=worker, daemon=True).start()
+
+
+def _apply_update_result(window, result) -> bool:
+    import time
+
+    from .. import config
+
+    config.set_update_last_check(time.time())
+    if result.error or not result.available or result.release is None:
+        return False
+    version = result.release.version
+    # Already announced this version, so don't nag on every launch.
+    if version == config.update_notified_version():
+        return False
+    config.set_update_notified_version(version)
+    url = result.release.deb_url or result.release.url
+    window.show_update_banner(version, url)
+    return False
+
+
+def _install_css() -> None:
+    """Load style.css to force Windows 11-like metrics.
+
+    Skipped if LUMENRDC_NATIVE_THEME is set (keep the native GTK look) or if there
+    is no screen (headless test runs). The provider uses the APPLICATION level so
+    it still sits below the user's hand-written CSS and doesn't touch other apps.
     """
     if env("NATIVE_THEME"):
         return
@@ -78,12 +123,13 @@ def _install_css() -> None:
 
 
 def _force_light_theme() -> None:
-    """Luôn dùng giao diện sáng, y như mstsc trên Windows.
+    """Always use the light look, just like mstsc on Windows.
 
-    style.css chỉ tô những widget ta dựng; popup combo, tree, thanh cuộn… vẫn
-    lấy màu từ theme GTK. Desktop để theme tối thì chữ tối của ta rơi trên nền
-    tối của chúng, đọc không nổi — nên ép GTK render bản sáng cho *riêng tiến
-    trình này*. Không đụng tới thiết lập chung của desktop.
+    style.css only colors the widgets we build; popup combos, trees, scrollbars…
+    still take their colors from the GTK theme. On a dark desktop theme our dark
+    text lands on their dark background and can't be read — so force GTK to render
+    the light variant for *this process only*. Doesn't touch the desktop's global
+    setting.
     """
     settings = Gtk.Settings.get_default()
     if settings is None:
@@ -95,7 +141,7 @@ def _force_light_theme() -> None:
 
 
 def _initial_settings(opts: Options) -> tuple[Settings, str | None]:
-    """Settings khởi đầu: file được chỉ định, hoặc Default.rdp, hoặc mặc định."""
+    """The initial Settings: the given file, or Default.rdp, or the defaults."""
     error = None
     settings = None
 
@@ -110,8 +156,8 @@ def _initial_settings(opts: Options) -> tuple[Settings, str | None]:
         if os.path.isfile(default_path):
             try:
                 settings = Settings.load(default_path)
-                # Default.rdp chỉ là giá trị khởi đầu, không phải file đang mở:
-                # Save vẫn phải hỏi tên như với một kết nối mới.
+                # Default.rdp is only a starting value, not an open file: Save
+                # must still ask for a name as it would for a new connection.
                 settings.rdp.path = None
             except OSError:
                 settings = None
@@ -128,7 +174,7 @@ def _initial_settings(opts: Options) -> tuple[Settings, str | None]:
 
 
 def _apply_overrides(st: Settings, opts: Options) -> None:
-    """Tham số dòng lệnh đè lên giá trị đọc từ file."""
+    """Command-line arguments override the values read from the file."""
     if opts.server:
         st.full_address = opts.server
     if opts.width and opts.height:

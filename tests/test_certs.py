@@ -1,7 +1,7 @@
-"""Lấy chứng chỉ máy chủ: mọi hỏng hóc mạng phải ra CertError.
+"""Fetching the server certificate: every network failure must become a CertError.
 
-Cửa sổ chính chỉ bắt CertError và OSError; nếu một lỗi socket lọt ra nguyên
-dạng thì người dùng thấy chuỗi tiếng Anh của Python thay vì câu của ứng dụng.
+The main window only catches CertError and OSError; if a socket error leaks out
+raw, the user sees Python's English string instead of the app's own sentence.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from lumenrdc_app import certs
 
 
 def _serve_once(handler) -> tuple[str, int, threading.Thread]:
-    """Mở một listener trên cổng ngẫu nhiên, phục vụ đúng một kết nối."""
+    """Open a listener on a random port, serving exactly one connection."""
     srv = socket.socket()
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     srv.bind(("127.0.0.1", 0))
@@ -38,7 +38,7 @@ def _serve_once(handler) -> tuple[str, int, threading.Thread]:
 
 class FetchFailureTest(unittest.TestCase):
     def test_connection_refused_is_a_certerror(self):
-        # Cổng vừa đóng ngay: gần như chắc chắn không ai nghe.
+        # A port just closed: almost certainly nobody's listening.
         srv = socket.socket()
         srv.bind(("127.0.0.1", 0))
         _host, port = srv.getsockname()
@@ -47,10 +47,10 @@ class FetchFailureTest(unittest.TestCase):
             certs.fetch("127.0.0.1", port, timeout=3)
 
     def test_reset_during_negotiation_is_a_certerror(self):
-        """Port-forward trỏ vào máy đã tắt: nhận TCP rồi cắt ngay."""
+        """A port-forward pointing at a powered-off machine: accept TCP then cut immediately."""
 
         def slam(conn):
-            # SO_LINGER 0 -> đóng bằng RST chứ không FIN.
+            # SO_LINGER 0 -> close with RST rather than FIN.
             conn.setsockopt(
                 socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0)
             )
@@ -62,7 +62,7 @@ class FetchFailureTest(unittest.TestCase):
             certs.fetch(host, port, timeout=3)
 
     def test_silent_server_is_a_certerror(self):
-        """Cổng mở nhưng không nói gì: phải báo hết giờ, không treo mãi."""
+        """An open port that says nothing: must report a timeout, not hang forever."""
 
         def stay_quiet(conn):
             import time

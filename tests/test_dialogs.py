@@ -1,4 +1,4 @@
-"""Phần logic thuần của các hộp thoại — widget thì kiểm bằng ảnh chụp."""
+"""The pure-logic parts of the dialogs — the widgets are checked by screenshot."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ class SplitUserDomainTest(unittest.TestCase):
         )
 
     def test_backslash_wins_over_at(self):
-        # "DOM\\a@b" là kiểu down-level, phần sau "\\" giữ nguyên cả "@".
+        # "DOM\\a@b" is the down-level form; the part after "\\" keeps the "@".
         self.assertEqual(split_user_domain("DOM\\a@b"), ("a@b", "DOM"))
 
     def test_whitespace_trimmed(self):

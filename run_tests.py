@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Chạy toàn bộ test và ẩn cảnh báo không thuộc dự án.
+"""Run the whole test suite and hide warnings that aren't ours.
 
-    python3 run_tests.py            # chạy tất cả
-    python3 run_tests.py -v         # chi tiết hơn
+    python3 run_tests.py            # run everything
+    python3 run_tests.py -v         # more detail
 
-PyGObject của hệ thống (``gi/events.py``) vẫn gọi vài API asyncio bị đánh dấu
-sẽ gỡ ở Python 3.16, nên Python phun DeprecationWarning mỗi lần dùng gi. Đó là
-cảnh báo của thư viện hệ thống, không phải code của ta. Ta lọc chúng ở đây và
-dùng ``TextTestRunner`` mặc định (``warnings=None``) — khác với
-``python -m unittest`` vốn ép lại bộ lọc về ``default`` và làm hiện lại cảnh báo.
+The system PyGObject (``gi/events.py``) still calls a few asyncio APIs marked for
+removal in Python 3.16, so Python emits a DeprecationWarning every time gi is
+used. That's a system-library warning, not our code. We filter them here and use
+the default ``TextTestRunner`` (``warnings=None``) — unlike ``python -m unittest``,
+which resets the filter to ``default`` and makes the warnings reappear.
 """
 
 import sys

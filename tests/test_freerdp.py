@@ -1,11 +1,11 @@
-"""Kiểm chứng 2: bảng ánh xạ setting .rdp -> tham số FreeRDP.
+"""Verification 2: the .rdp setting -> FreeRDP argument mapping table.
 
-Hai lớp kiểm tra:
+Two test classes:
 
-  * :class:`MappingTest` — mỗi setting sinh ra đúng chuỗi cờ mong đợi.
-  * :class:`SyntaxTest`  — đưa argv sinh ra cho chính binary FreeRDP trên máy
-    phân tích, để bắt những cờ đúng ý nhưng sai cú pháp. Bỏ qua nếu máy chưa
-    cài FreeRDP.
+  * :class:`MappingTest` — each setting produces the expected flag string.
+  * :class:`SyntaxTest`  — feed the generated argv to the machine's own FreeRDP
+    binary to parse, to catch flags that are right in intent but wrong in syntax.
+    Skipped if FreeRDP isn't installed.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from lumenrdc_app.settings import Settings
 
 
 def _settings(**changes) -> Settings:
-    """Cấu hình mặc định sau khi đổi vài thuộc tính."""
+    """The default configuration after changing a few attributes."""
     st = Settings.new_default()
     st.full_address = "pc.fabrikam.com"
     for name, value in changes.items():
@@ -30,13 +30,13 @@ def _settings(**changes) -> Settings:
 
 
 def build(**changes) -> list[str]:
-    """argv sinh ra từ cấu hình mặc định sau khi đổi vài thuộc tính."""
+    """The argv generated from the default configuration after changing a few attributes."""
     return freerdp.build_args(_settings(**changes))
 
 
 @contextlib.contextmanager
 def _capabilities(*, camera: bool = False, restricted_admin: bool = False):
-    """Giả lập freerdp.supports() để test không phụ thuộc binary trên máy."""
+    """Fake freerdp.supports() so the test doesn't depend on the machine's binary."""
     enabled = set()
     if camera:
         enabled.add("camera")
@@ -48,7 +48,7 @@ def _capabilities(*, camera: bool = False, restricted_admin: bool = False):
 
 class MappingTest(unittest.TestCase):
 
-    # ------------------------------------------------------------- kết nối
+    # ------------------------------------------------------------- connection
     def test_host_and_port(self):
         self.assertIn("/v:pc.fabrikam.com", build())
         self.assertIn("/v:pc.fabrikam.com:3390", build(full_address="pc.fabrikam.com:3390"))
@@ -59,13 +59,13 @@ class MappingTest(unittest.TestCase):
         self.assertIn("/d:CONTOSO", args)
 
     def test_password_is_opt_in(self):
-        """Mật khẩu chỉ có mặt khi gọi hàm xin nó (lúc đó argv đi qua stdin)."""
+        """The password is only present when the caller asks for it (then argv goes via stdin)."""
         st = Settings.new_default()
         st.full_address = "pc"
         self.assertNotIn("/p:hunter2", freerdp.build_args(st))
         self.assertIn("/p:hunter2", freerdp.build_args(st, password="hunter2"))
 
-    # ------------------------------------------------------------ hiển thị
+    # ------------------------------------------------------------ display
     def test_screen_mode(self):
         self.assertIn("/f", build(screen_mode_id=S.SCREEN_MODE_FULLSCREEN))
         args = build(screen_mode_id=S.SCREEN_MODE_WINDOWED,
@@ -79,8 +79,8 @@ class MappingTest(unittest.TestCase):
         self.assertIn("/monitors:0,1", args)
 
     def test_span_monitors(self):
-        # /multimon thắng +span (xem build_args), nên phải tắt multimon mặc
-        # định đi mới thấy được cờ span.
+        # /multimon beats +span (see build_args), so multimon must be turned off
+        # from its default to see the span flag.
         st = Settings.new_default()
         st.full_address = "pc"
         st.use_multimon = False
@@ -91,31 +91,31 @@ class MappingTest(unittest.TestCase):
         self.assertIn("/bpp:16", build(session_bpp=16))
 
     def test_smart_sizing_and_dynamic_resolution_are_exclusive(self):
-        # FreeRDP từ chối chạy khi bật cả hai; dynamic resolution thắng.
+        # FreeRDP refuses to run with both on; dynamic resolution wins.
         args = build(smart_sizing=True, dynamic_resolution=True)
         self.assertIn("+dynamic-resolution", args)
         self.assertNotIn("+smart-sizing", args)
         self.assertIn("+smart-sizing", build(smart_sizing=True))
 
     def test_desktop_scale_factor(self):
-        """Tỷ lệ DPI: /scale làm tròn về nấc hợp lệ, /scale-desktop giữ đúng."""
-        self.assertFalse([a for a in build() if "scale" in a])          # 100% -> không phát
+        """DPI scaling: /scale rounds to a valid step, /scale-desktop keeps the exact value."""
+        self.assertFalse([a for a in build() if "scale" in a])          # 100% -> not emitted
         self.assertFalse([a for a in build(desktopscalefactor=100) if "scale" in a])
 
         args = build(desktopscalefactor=150)
-        self.assertIn("/scale-desktop:150", args)                        # giữ nguyên 150
-        self.assertIn("/scale:140", args)                                # làm tròn tới nấc gần nhất
+        self.assertIn("/scale-desktop:150", args)                        # keep 150 exactly
+        self.assertIn("/scale:140", args)                                # round to the nearest step
 
         args = build(desktopscalefactor=200)
         self.assertIn("/scale-desktop:200", args)
         self.assertIn("/scale:180", args)
 
-        # /scale-desktop chỉ nhận 100..500 nên phải kẹp lại.
+        # /scale-desktop only accepts 100..500, so it must be clamped.
         self.assertIn("/scale-desktop:500", build(desktopscalefactor=900))
 
     def test_connection_bar(self):
-        # show:always chứ không phải show:fullscreen — xem build_args: với
-        # show:fullscreen, bấm nút restore là mất luôn đường quay lại.
+        # show:always, not show:fullscreen — see build_args: with show:fullscreen,
+        # pressing restore loses the way back.
         self.assertIn(
             "/floatbar:sticky:on,default:visible,show:always",
             build(display_connection_bar=True, pin_connection_bar=True),
@@ -129,16 +129,16 @@ class MappingTest(unittest.TestCase):
         )
 
     def test_mouse_grab_is_released_when_the_app_draws_its_own_bar(self):
-        """FreeRDP grab chuột mặc định -> cú bấm không tới được thanh của ta."""
+        """FreeRDP grabs the mouse by default -> clicks can't reach our bar."""
         own = freerdp.build_args(_settings(), floatbar=False)
         self.assertIn("-grab-mouse", own)
 
-        # Dùng floatbar của FreeRDP thì nó tự xử lý sự kiện, giữ grab như cũ.
+        # With FreeRDP's floatbar it handles the events itself, so keep the grab.
         theirs = freerdp.build_args(_settings())
         self.assertNotIn("-grab-mouse", theirs)
 
     def test_floatbar_is_dropped_when_the_app_draws_its_own_bar(self):
-        """Chế độ multimon: thanh là của ta, không được có hai thanh."""
+        """Multimon mode: the bar is ours, there must not be two bars."""
         args = freerdp.build_args(
             _settings(display_connection_bar=True, use_multimon=True), floatbar=False
         )
@@ -146,7 +146,7 @@ class MappingTest(unittest.TestCase):
         self.assertFalse([a for a in args if a.startswith("/floatbar")])
 
     def test_embedded_session_has_no_freerdp_floatbar(self):
-        """Nhúng thì thanh kết nối là của ta; hai thanh chồng nhau là sai."""
+        """When embedded the connection bar is ours; two overlapping bars is wrong."""
         args = freerdp.build_args(
             _settings(display_connection_bar=True), parent_window=1234
         )
@@ -171,7 +171,7 @@ class MappingTest(unittest.TestCase):
         self.assertIn("/parent-window:12345",
                       freerdp.build_args(st, parent_window=12345))
 
-    # ---------------------------------------------------- tài nguyên nội bộ
+    # ---------------------------------------------------- local resources
     def test_audio_playback(self):
         args = build(audiomode=S.AUDIO_PLAY_LOCAL)
         self.assertIn("/audio-mode:redirect", args)
@@ -194,7 +194,7 @@ class MappingTest(unittest.TestCase):
         self.assertIn("-clipboard", build(redirectclipboard=False))
 
     def test_keyboard_hook(self):
-        # "trên máy này" = không giành bàn phím.
+        # "on this computer" = don't grab the keyboard.
         self.assertIn("-grab-keyboard", build(keyboardhook=S.KBD_LOCAL))
         self.assertIn("+grab-keyboard", build(keyboardhook=S.KBD_REMOTE))
         self.assertIn("+grab-keyboard", build(keyboardhook=S.KBD_FULLSCREEN_ONLY))
@@ -207,7 +207,7 @@ class MappingTest(unittest.TestCase):
         self.assertNotIn("/printer", build(redirectprinters=False))
 
     def test_camera_only_when_binary_supports_it(self):
-        """Camera chỉ sinh cờ khi FreeRDP có /camera; khoá luôn được giữ."""
+        """Camera only emits a flag when FreeRDP has /camera; the key is always kept."""
         st = Settings.new_default()
         st.full_address = "pc"
         st.camerastoredirect = "*"
@@ -216,7 +216,7 @@ class MappingTest(unittest.TestCase):
             self.assertFalse([a for a in freerdp.build_args(st) if "camera" in a])
         with _capabilities(camera=True):
             self.assertIn("/camera", freerdp.build_args(st))
-        # Round-trip: dù có phát cờ hay không, khoá trong .rdp vẫn nguyên vẹn.
+        # Round-trip: whether or not a flag is emitted, the key in the .rdp stays intact.
         self.assertEqual(st.rdp.get_str("camerastoredirect"), "*")
 
     def test_camera_off_never_emits(self):
@@ -227,13 +227,13 @@ class MappingTest(unittest.TestCase):
         st = Settings.new_default()
         st.full_address = "pc"
         st.restricted_admin = True
-        with _capabilities():                        # cờ không có trong help
+        with _capabilities():                        # flag absent from help
             self.assertNotIn("/restricted-admin", freerdp.build_args(st))
         with _capabilities(restricted_admin=True):
             self.assertIn("/restricted-admin", freerdp.build_args(st))
 
     def test_remote_app(self):
-        # Bật RemoteApp -> /app:program:...,name:...,cmd:... đúng cú pháp FreeRDP.
+        # Enable RemoteApp -> /app:program:...,name:...,cmd:... in FreeRDP's syntax.
         args = build(
             remoteapplicationmode=True,
             remoteapplicationprogram="||wordpad",
@@ -245,7 +245,7 @@ class MappingTest(unittest.TestCase):
         self.assertIn("program:||wordpad", app[0])
         self.assertIn("name:WordPad", app[0])
         self.assertIn("cmd:C:\\doc.txt", app[0])
-        # RemoteApp thì không đồng thời phát /shell.
+        # RemoteApp doesn't also emit /shell.
         self.assertFalse([a for a in args if a.startswith("/shell")])
 
     def test_alternate_shell_without_remote_app(self):
@@ -254,7 +254,7 @@ class MappingTest(unittest.TestCase):
         self.assertFalse([a for a in args if a.startswith("/app:")])
 
     def test_remote_app_needs_a_program(self):
-        # Bật cờ mà chưa có program thì không phát /app rỗng.
+        # With the flag on but no program, don't emit an empty /app.
         args = build(remoteapplicationmode=True)
         self.assertFalse([a for a in args if a.startswith("/app:")])
 
@@ -270,7 +270,7 @@ class MappingTest(unittest.TestCase):
 
         self.assertFalse([a for a in build() if a.startswith("/drive")])
 
-    # ----------------------------------------------------------- trải nghiệm
+    # ----------------------------------------------------------- experience
     def test_connection_speed(self):
         for conn_type, expected in [
             (S.CONN_MODEM, "modem"),
@@ -307,7 +307,7 @@ class MappingTest(unittest.TestCase):
         self.assertIn("+auto-reconnect", build(autoreconnection_enabled=True))
         self.assertIn("-auto-reconnect", build(autoreconnection_enabled=False))
 
-    # -------------------------------------------------------------- bảo mật
+    # -------------------------------------------------------------- security
     def test_authentication_level(self):
         self.assertIn("/cert:ignore",
                       build(authentication_level=S.AUTH_CONNECT_NO_WARN))
@@ -358,7 +358,7 @@ class MappingTest(unittest.TestCase):
              if a.startswith("/gateway")]
         )
 
-    # ------------------------------------------- chương trình khởi động
+    # ------------------------------------------- startup program
     def test_alternate_shell(self):
         args = build(alternate_shell="notepad.exe",
                      shell_working_directory="C:\\Temp")
@@ -380,7 +380,7 @@ class MappingTest(unittest.TestCase):
 
 
 class SupportsTest(unittest.TestCase):
-    """freerdp.supports() đọc bảng trợ giúp của binary để biết cờ nào có."""
+    """freerdp.supports() reads the binary's help table to learn which flags exist."""
 
     HELP = (
         "  /camera:[device:<dev>]    Redirect camera devices\n"
@@ -407,13 +407,13 @@ class SupportsTest(unittest.TestCase):
             self.assertFalse(freerdp.supports("camera"))
 
 
-@unittest.skipUnless(freerdp.is_available(), "chưa cài FreeRDP")
+@unittest.skipUnless(freerdp.is_available(), "FreeRDP not installed")
 class SyntaxTest(unittest.TestCase):
-    """Đưa argv cho chính FreeRDP phân tích để bắt cờ sai cú pháp.
+    """Feed argv to FreeRDP itself to parse, to catch flags with wrong syntax.
 
-    Đo trên xfreerdp3 3.30: mã 22 = giá trị không hợp lệ, 23 = cờ không tồn
-    tại. Mọi mã khác nghĩa là bộ phân tích đã nhận argv (rồi mới thất bại ở
-    bước kết nối tới cổng chết 127.0.0.1:1, đúng như mong đợi).
+    Measured on xfreerdp3 3.30: code 22 = invalid value, 23 = nonexistent flag.
+    Any other code means the parser accepted argv (and only then failed at the
+    connect step to the dead port 127.0.0.1:1, as expected).
     """
 
     BAD_COMMAND_LINE = (22, 23)
@@ -429,7 +429,7 @@ class SyntaxTest(unittest.TestCase):
         )
         self.assertNotIn(
             proc.returncode, self.BAD_COMMAND_LINE,
-            f"FreeRDP từ chối argv:\n{' '.join(args)}\n\n{proc.stderr[-800:]}",
+            f"FreeRDP rejected argv:\n{' '.join(args)}\n\n{proc.stderr[-800:]}",
         )
 
     def test_defaults(self):

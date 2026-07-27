@@ -1,12 +1,12 @@
-"""Chọn backend GDK trước khi GTK kịp mở màn hình.
+"""Choose the GDK backend before GTK gets to open the display.
 
-Tách riêng khỏi :mod:`lumenrdc_app.ui.embed` vì một lý do rất cụ thể:
-``from gi.repository import Gtk`` **mở display ngay tại lúc import** (bản
-override GTK 3 của PyGObject gọi ``Gtk.init_check`` khi nạp module). Đặt
-``GDK_BACKEND`` sau import là vô tác dụng — GDK đã chọn xong backend rồi.
+Kept separate from :mod:`lumenrdc_app.ui.embed` for a very specific reason:
+``from gi.repository import Gtk`` **opens the display at import time** (PyGObject's
+GTK 3 override calls ``Gtk.init_check`` when the module loads). Setting
+``GDK_BACKEND`` after that import has no effect — GDK has already picked a backend.
 
-Vì vậy module này không được import ``gi`` dưới bất kỳ hình thức nào, để
-``__main__`` gọi được nó ở dòng đầu tiên.
+So this module must not import ``gi`` in any form, so ``__main__`` can call it
+on the very first line.
 """
 
 from __future__ import annotations
@@ -17,15 +17,15 @@ from . import env
 
 
 def wants_embed() -> bool:
-    """Có dùng chế độ nhúng phiên không.
+    """Whether to use embedded-session mode.
 
-    Mặc định **bật**: chỉ khi nhúng ta mới tự vẽ được thanh kết nối bằng GTK,
-    dùng đúng font và màu của phần còn lại trong ứng dụng. Để FreeRDP mở cửa sổ
-    riêng thì nó dựng floatbar của nó — không style được từ phía ta.
+    On by **default**: only when embedded can we draw the connection bar with
+    GTK, using the same font and colors as the rest of the app. Letting FreeRDP
+    open its own window means it builds its own floatbar — which we can't style.
 
-    Đặt ``LUMENRDC_EMBED=0`` để quay lại chế độ cửa sổ rời. Máy không có X11 hoặc
-    thiếu ``Gtk.Socket`` thì :func:`lumenrdc_app.ui.embed.can_embed` tự lùi về chế
-    độ đó.
+    Set ``LUMENRDC_EMBED=0`` to go back to a separate window. On a machine with
+    no X11 or no ``Gtk.Socket``, :func:`lumenrdc_app.ui.embed.can_embed` falls
+    back to that mode by itself.
     """
     value = env("EMBED").strip().lower()
     if value == "":
@@ -34,17 +34,17 @@ def wants_embed() -> bool:
 
 
 def force_x11_if_requested() -> None:
-    """Ép GDK dùng X11 khi cần nhúng phiên.
+    """Force GDK to use X11 when embedding the session.
 
-    Phải gọi **trước khi bất kỳ chỗ nào import ``gi.repository.Gtk``**. Chỉ ép
-    khi có ``DISPLAY`` (tức có X server hoặc XWayland); không có thì để nguyên
-    và phần nhúng tự vô hiệu.
+    Must be called **before anything imports ``gi.repository.Gtk``**. Only forces
+    it when ``DISPLAY`` is set (i.e. there's an X server or XWayland); without it,
+    leave things alone and embedding disables itself.
 
-    ``GDK_BACKEND=wayland`` sẵn có trong môi trường **cũng bị đè**. Nhiều phiên
-    desktop đặt biến này cho toàn hệ thống, mà ``Gtk.Socket`` thì chỉ chạy dưới
-    X11 — tôn trọng nó nghĩa là chế độ nhúng không bao giờ bật được trên
-    Wayland, và người dùng lặng lẽ nhận lại floatbar của FreeRDP. Muốn giữ
-    Wayland thì đặt ``LUMENRDC_EMBED=0``.
+    An existing ``GDK_BACKEND=wayland`` in the environment is **overridden too**.
+    Many desktop sessions set that variable system-wide, but ``Gtk.Socket`` only
+    runs under X11 — respecting it would mean embedded mode never works on
+    Wayland, and the user silently gets FreeRDP's floatbar back. To keep Wayland,
+    set ``LUMENRDC_EMBED=0``.
     """
     if not wants_embed():
         return
@@ -52,5 +52,5 @@ def force_x11_if_requested() -> None:
         return
     backend = os.environ.get("GDK_BACKEND", "").strip().lower()
     if "x11" in [part.strip() for part in backend.split(",")]:
-        return                      # đã chọn X11 rồi, không cần đụng vào
+        return                      # X11 already chosen, no need to touch it
     os.environ["GDK_BACKEND"] = "x11"

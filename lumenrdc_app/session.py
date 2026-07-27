@@ -1,12 +1,13 @@
-"""Chạy FreeRDP cho một phiên và theo dõi tới khi nó kết thúc.
+"""Run FreeRDP for a session and watch it until it ends.
 
-Điểm cần cẩn thận là mật khẩu: mọi tham số dòng lệnh đều đọc được qua
-``/proc/<pid>/cmdline`` nên không bao giờ đặt ``/p:`` ở đó. FreeRDP 3 có
-``/args-from:stdin`` để nhận toàn bộ tham số qua đường ống, FreeRDP 2 có
-``/from-stdin`` để nhận riêng mật khẩu; ta dùng đúng cơ chế của từng bản.
+The delicate part is the password: every command-line argument is readable via
+``/proc/<pid>/cmdline``, so ``/p:`` is never put there. FreeRDP 3 has
+``/args-from:stdin`` to receive all arguments through a pipe, FreeRDP 2 has
+``/from-stdin`` to receive just the password; we use the right mechanism per build.
 
-Module này không phụ thuộc GTK. Các callback được gọi từ luồng nền, phần
-UI có trách nhiệm chuyển về luồng chính (``GLib.idle_add``).
+This module does not depend on GTK. Callbacks are invoked from a background
+thread; the UI is responsible for hopping back to the main thread
+(``GLib.idle_add``).
 """
 
 from __future__ import annotations
@@ -22,14 +23,14 @@ from typing import Callable
 from . import freerdp
 from .settings import Settings
 
-# Số dòng stderr giữ lại để ghép vào thông báo lỗi khi phiên hỏng.
+# Number of stderr lines kept to append to the error message when a session fails.
 STDERR_TAIL_LINES = 60
 
 _version_cache: dict[str, tuple[int, ...]] = {}
 
 
 def probe_version(binary: str) -> tuple[int, ...]:
-    """Số phiên bản FreeRDP, ví dụ (3, 5, 1). Trả về () nếu không đọc được."""
+    """The FreeRDP version, e.g. (3, 5, 1). Returns () if it can't be read."""
     if binary in _version_cache:
         return _version_cache[binary]
     version: tuple[int, ...] = ()
@@ -47,10 +48,10 @@ def probe_version(binary: str) -> tuple[int, ...]:
 
 
 class Session:
-    """Một phiên FreeRDP đang chạy (hoặc sắp chạy).
+    """A FreeRDP session that is running (or about to run).
 
-    ``on_exit(code, message)`` được gọi đúng một lần khi tiến trình kết thúc;
-    ``message`` là None nếu phiên đóng bình thường.
+    ``on_exit(code, message)`` is called exactly once when the process ends;
+    ``message`` is None if the session closed normally.
     """
 
     def __init__(
@@ -69,11 +70,11 @@ class Session:
         self.password = password
         self.cert_fingerprint = cert_fingerprint
         self.parent_window = parent_window
-        # False khi thanh kết nối do ứng dụng tự vẽ — hai thanh chồng nhau là sai.
+        # False when the app draws the connection bar itself — two overlapping bars is wrong.
         self.floatbar = floatbar
         self.window_title = window_title
         self.on_exit = on_exit
-        # Gọi khi FreeRDP báo đang tự kết nối lại. UI tự lo đưa về main thread.
+        # Called when FreeRDP reports it's auto-reconnecting. The UI hops back to the main thread.
         self.on_status = on_status
 
         self.binary: str | None = None
@@ -84,7 +85,7 @@ class Session:
         self._lock = threading.Lock()
         self._stopping = False
 
-    # ------------------------------------------------------------------ chạy
+    # ------------------------------------------------------------------ run
 
     @property
     def is_running(self) -> bool:
@@ -96,13 +97,13 @@ class Session:
             return "\n".join(self._stderr)
 
     def command_preview(self) -> list[str]:
-        """Dòng lệnh để hiển thị/gỡ lỗi — luôn giấu mật khẩu."""
+        """The command line for display/debugging — always hides the password."""
         binary, _kind = freerdp.find_binary()
         args = self._build_args(include_password=False)
         return [binary, *args]
 
     def start(self) -> None:
-        """Khởi chạy FreeRDP. Ném FreeRdpNotFound hoặc OSError nếu thất bại."""
+        """Launch FreeRDP. Raises FreeRdpNotFound or OSError on failure."""
         if self.is_running:
             return
         self.binary, self.client_kind = freerdp.find_binary()
@@ -114,19 +115,19 @@ class Session:
         stdin_payload: str | None = None
 
         if self.password and major >= 3:
-            # FreeRDP 3: nạp toàn bộ tham số qua stdin, mỗi dòng một tham số.
+            # FreeRDP 3: load all arguments via stdin, one argument per line.
             argv.append("/args-from:stdin")
             stdin_payload = "\n".join(args) + "\n"
         else:
             argv += args
             if self.password:
-                # FreeRDP 2: chỉ mật khẩu đi qua stdin.
+                # FreeRDP 2: only the password goes through stdin.
                 argv.append("/from-stdin:force")
                 stdin_payload = self.password + "\n"
 
         env = dict(os.environ)
-        # Không để FreeRDP mở hộp thoại hỏi chứng chỉ của riêng nó: ta đã hỏi
-        # người dùng trước rồi và truyền vân tay xuống bằng /cert:fingerprint.
+        # Don't let FreeRDP open its own certificate prompt: we already asked the
+        # user first and pass the fingerprint down with /cert:fingerprint.
         env.setdefault("FREERDP_NO_PROMPT", "1")
 
         self.process = subprocess.Popen(
@@ -165,10 +166,10 @@ class Session:
             floatbar=self.floatbar,
         )
 
-    # ----------------------------------------------------------------- dừng
+    # ----------------------------------------------------------------- stop
 
     def stop(self, timeout: float = 5.0) -> None:
-        """Đóng phiên: xin nghỉ tử tế, hết kiên nhẫn thì buộc dừng."""
+        """Close the session: ask nicely, then force it once patience runs out."""
         proc = self.process
         if proc is None or proc.poll() is not None:
             return
@@ -185,7 +186,7 @@ class Session:
             except (OSError, ProcessLookupError):
                 proc.kill()
 
-    # --------------------------------------------------------------- luồng nền
+    # --------------------------------------------------------------- background threads
 
     def _pump_stderr(self) -> None:
         stream = self.process.stderr if self.process else None
@@ -215,7 +216,7 @@ class Session:
         code = proc.wait()
         self.exit_code = code
         if self._stopping:
-            # Người dùng tự đóng phiên: đừng báo lỗi vì tín hiệu ta gửi.
+            # The user closed the session: don't report an error for the signal we sent.
             message = None
         else:
             message = freerdp.describe_exit(code, self.stderr_tail)

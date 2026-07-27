@@ -1,26 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Kiểu MIME cho file .rdp.
+  MIME type for .rdp files.
 
-  Ubuntu chưa có sẵn application/x-rdp: gói shared-mime-info của Remmina nhận
-  *.rdp là application/x-remmina với weight 50. Ta khai báo weight 80 để *.rdp
-  nhận đúng kiểu application/x-rdp, nhờ đó nhấn đúp một file .rdp sẽ mở bằng
-  ứng dụng này. Chạy install.sh với tuỳ chọn gỡ cài đặt là mọi thứ trở lại
-  như cũ.
+  Ubuntu doesn't ship application/x-rdp: Remmina's shared-mime-info package
+  claims *.rdp as application/x-remmina with weight 50. We declare weight 80 so
+  *.rdp gets the correct application/x-rdp type, which is what makes
+  double-clicking a .rdp file open it with this app. Running install.sh with the
+  uninstall option puts everything back.
 -->
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
   <mime-type type="application/x-rdp">
     <comment>Remote Desktop connection</comment>
-    <comment xml:lang="vi">Kết nối Remote Desktop</comment>
     <acronym>RDP</acronym>
     <expanded-acronym>Remote Desktop Protocol</expanded-acronym>
     <glob pattern="*.rdp" weight="80"/>
     <!--
-      File .rdp ghi ra là UTF-16LE có BOM nên bị coi là nhị phân, phần mở rộng
-      quyết định kiểu và weight ở trên thắng. File .rdp dạng UTF-8 thì lại là
-      text thuần: lúc đó glob hoà nhau và bộ đoán kiểu quay sang xét nội dung,
-      chọn kiểu nào là "con" của text/plain — nên phải khai báo cả hai điều
-      dưới đây, không thì file UTF-8 rơi về application/x-remmina.
+      A .rdp file written as UTF-16LE with a BOM is treated as binary, so the
+      extension decides the type and the weight above wins. A UTF-8 .rdp file is
+      plain text: then the globs tie and the type guesser turns to the content,
+      picking whichever type is a "child" of text/plain — so both declarations
+      below are needed, otherwise a UTF-8 file falls back to application/x-remmina.
     -->
     <sub-class-of type="text/plain"/>
     <magic priority="60">

@@ -1,7 +1,7 @@
-"""Mấy tiện ích nhỏ để dựng layout giống hộp thoại Windows.
+"""Small helpers for building a layout like a Windows dialog.
 
-GTK không có sẵn khái niệm "group box có tiêu đề in đậm và nội dung thụt
-vào" như Win32, nên :func:`group` dựng lại bằng Gtk.Frame + label in đậm.
+GTK has no built-in notion of a "group box with a bold title and indented
+content" like Win32, so :func:`group` rebuilds it with a Gtk.Frame + a bold label.
 """
 
 from __future__ import annotations
@@ -12,31 +12,31 @@ from gi.repository import Gtk
 
 from .. import APP_ID
 
-# Khoảng cách chuẩn, chọn cho gần tỉ lệ của hộp thoại Windows.
+# Standard spacing, chosen to approximate a Windows dialog's proportions.
 SPACING = 6
 MARGIN = 12
 INDENT = 12
 
-# Tên biểu tượng ứng dụng, khớp với Icon= trong file .desktop.
+# The application icon name, matching Icon= in the .desktop file.
 APP_ICON = APP_ID
 
 def apply_theme_class(window: Gtk.Window) -> None:
-    """Gắn lớp "mstsc" cho một cửa sổ.
+    """Add the "lumenrdc" style class to a window.
 
-    Chỉ có một bảng màu: bản sáng của Windows 11. mstsc trên Windows không có
-    dark mode, nên ở đây cũng không — desktop có để tối thì giao diện vẫn sáng
-    (xem ``app._force_light_theme`` để hiểu vì sao phải ép cả theme GTK).
+    There's only one palette: the Windows 11 light look. mstsc on Windows has no
+    dark mode, so neither do we — on a dark desktop the interface stays light
+    (see ``app._force_light_theme`` for why the GTK theme must be forced too).
     """
     window.get_style_context().add_class("lumenrdc")
 
 
 def apply_window_icon(window: Gtk.Window) -> None:
-    """Đặt biểu tượng riêng của ứng dụng cho cửa sổ.
+    """Set the app's own icon on a window.
 
-    Cài rồi thì biểu tượng đã nằm trong theme hicolor nên gọi theo tên là đủ.
-    Chạy thẳng từ mã nguồn thì chưa có trong theme, lúc đó nạp trực tiếp file
-    SVG trong ``packaging/icons``. Không có cả hai thì lùi về biểu tượng chung
-    của theme để cửa sổ không bị trống.
+    Once installed, the icon is in the hicolor theme so calling it by name is
+    enough. Run straight from source it isn't in the theme yet, so load the SVG
+    file in ``packaging/icons`` directly. With neither, fall back to a generic
+    theme icon so the window isn't blank.
     """
     theme = Gtk.IconTheme.get_default()
     if theme is not None and theme.has_icon(APP_ICON):
@@ -55,7 +55,7 @@ def apply_window_icon(window: Gtk.Window) -> None:
 
 
 def group(title: str, child: Gtk.Widget) -> Gtk.Frame:
-    """Group box: tiêu đề in đậm, nội dung thụt vào trong khung."""
+    """Group box: a bold title with the content indented inside the frame."""
     frame = Gtk.Frame()
     title_label = Gtk.Label()
     title_label.set_markup(f"<b>{escape(title)}</b>")
@@ -109,7 +109,7 @@ def label(text: str, *, wrap: bool = False, xalign: float = 0.0) -> Gtk.Label:
 
 
 def field_row(text: str, widget: Gtk.Widget, size_group: Gtk.SizeGroup | None = None):
-    """Một dòng "Nhãn:  [widget]" với nhãn có phím tắt trỏ vào widget."""
+    """A "Label:  [widget]" row where the label's mnemonic points at the widget."""
     row = hbox()
     lbl = Gtk.Label()
     lbl.set_text_with_mnemonic(text)
@@ -123,27 +123,29 @@ def field_row(text: str, widget: Gtk.Widget, size_group: Gtk.SizeGroup | None = 
 
 
 def combo(pairs: list[tuple[int, str]]) -> Gtk.ComboBoxText:
-    """Combo chỉ đọc, id là giá trị số dạng chuỗi."""
+    """A read-only combo whose id is the numeric value as a string."""
     cb = Gtk.ComboBoxText()
     for value, text in pairs:
         cb.append(str(value), text)
     return cb
 
 
-# Model của ô Computer: cột 0 là địa chỉ thật (cũng là chữ đổ vào ô nhập), cột
-# 1 là markup để vẽ trong danh sách thả xuống. Tách hai cột vì máy đã có hồ sơ
-# được in đậm, mà markup thì không được lọt vào ô nhập.
+# The Computer field's model: column 0 is the real address (also the text put
+# into the entry), column 1 is markup for drawing in the drop-down list. Two
+# columns because machines with a profile are bold, and markup must not leak
+# into the entry.
 HOST_VALUE, HOST_MARKUP = 0, 1
 
 
 def host_combo() -> Gtk.ComboBox:
-    """Ô "Computer": combo có ô nhập, kèm lớp CSS cho nút mũi tên dính liền.
+    """The "Computer" field: a combo with an entry, plus a CSS class for the
+    attached arrow button.
 
-    Không có lớp này thì nút mũi tên rơi vào rule nút thường trong style.css và
-    nở ra thành một ô trắng rỗng rộng bằng nút Save.
+    Without this class the arrow button falls under the ordinary-button rule in
+    style.css and expands into an empty white box as wide as the Save button.
 
-    Không dùng Gtk.ComboBoxText vì nó chỉ có một cột text, không in đậm riêng
-    từng dòng được.
+    Not Gtk.ComboBoxText, because that has only one text column and can't bold
+    individual rows.
     """
     store = Gtk.ListStore(str, str)
     cb = Gtk.ComboBox.new_with_model_and_entry(store)
@@ -156,11 +158,12 @@ def host_combo() -> Gtk.ComboBox:
 
 
 def fill_host_combo(cb: Gtk.ComboBox, current: str) -> None:
-    """Đổ danh sách máy đã kết nối vào combo rồi đặt lại chữ đang nhập.
+    """Fill the combo with the list of connected machines, then restore the entry text.
 
-    Danh sách gộp MRU và các máy đã có hồ sơ, để mọi máy từng dùng đều chọn
-    lại được; máy đã có hồ sơ in đậm để phân biệt "đã từng kết nối" với "đã lưu
-    thiết lập". Đặt text sau cùng vì xoá model cũng xoá chữ trong ô nhập.
+    The list merges the MRU and the machines that have a profile, so every
+    machine ever used can be reselected; profiled machines are bold to tell "ever
+    connected" apart from "settings saved". The text is set last because clearing
+    the model also clears the entry text.
     """
     from .. import config, profiles
 
@@ -189,14 +192,14 @@ def host_combo_text(cb: Gtk.ComboBox) -> str:
 
 
 def attach_host_menu(cb: Gtk.ComboBox, window) -> None:
-    """Thêm mục quản lý máy vào menu chuột phải của ô Computer.
+    """Add machine-management items to the Computer field's right-click menu.
 
-    Dùng tín hiệu ``populate-popup`` của Gtk.Entry thay vì tự bắt nút chuột:
-    như vậy Cut/Copy/Paste vẫn còn, mục của ta nối thêm phía dưới — giống cách
-    Windows thêm mục vào menu ngữ cảnh sẵn có.
+    Uses Gtk.Entry's ``populate-popup`` signal rather than catching the mouse
+    button ourselves: this keeps Cut/Copy/Paste and appends our items below —
+    the way Windows adds items to an existing context menu.
 
-    ``window`` là cửa sổ chính; cần ``export_profile``, ``forget_profile`` và
-    ``forget_host``.
+    ``window`` is the main window; it needs ``export_profile``,
+    ``forget_profile`` and ``forget_host``.
     """
     from .. import profiles
 
@@ -263,7 +266,7 @@ def right_aligned(*widgets: Gtk.Widget) -> Gtk.Box:
 
 
 def app_image(pixel_size: int = 48) -> Gtk.Image:
-    """Ảnh biểu tượng ứng dụng, dùng cho phần đầu hộp thoại."""
+    """The application icon as an image, used at the top of the dialog."""
     theme = Gtk.IconTheme.get_default()
     if theme is not None and theme.has_icon(APP_ICON):
         image = Gtk.Image.new_from_icon_name(APP_ICON, Gtk.IconSize.DIALOG)
@@ -286,7 +289,7 @@ def app_image(pixel_size: int = 48) -> Gtk.Image:
 
 
 def icon(name: str, size=Gtk.IconSize.DIALOG) -> Gtk.Image:
-    """Icon theo tên, có đường lui nếu theme thiếu biểu tượng."""
+    """An icon by name, with a fallback if the theme lacks it."""
     theme = Gtk.IconTheme.get_default()
     for candidate in (name, "computer", "network-server"):
         if theme.has_icon(candidate):
@@ -295,7 +298,7 @@ def icon(name: str, size=Gtk.IconSize.DIALOG) -> Gtk.Image:
 
 
 def dim(text: str) -> Gtk.Label:
-    """Dòng chú thích chữ nhỏ, mờ."""
+    """A small, dimmed caption line."""
     lbl = Gtk.Label()
     lbl.set_markup(f"<small>{escape(text)}</small>")
     lbl.set_xalign(0.0)

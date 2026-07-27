@@ -1,8 +1,8 @@
-"""Tìm và điều khiển cửa sổ do FreeRDP tự mở (chế độ multimon).
+"""Find and control the window FreeRDP opens itself (multimon mode).
 
-Chỉ kiểm phần thuần logic: đọc kết quả xprop và điều kiện available(). Việc
-điều khiển thật (fullscreen / iconify qua GdkWindow ngoại lai) phải thử với một
-cửa sổ thật, thuộc phần verification thủ công.
+Only the pure logic is tested: parsing xprop output and the available()
+condition. Actual control (fullscreen / iconify via a foreign GdkWindow) must be
+tested with a real window, which is part of manual verification.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ class ParsingTest(unittest.TestCase):
             )
 
     def test_client_list_survives_junk(self):
-        for out in ("", "không có gì ở đây\n", "_NET_CLIENT_LIST: not found.\n"):
+        for out in ("", "nothing here\n", "_NET_CLIENT_LIST: not found.\n"):
             with mock.patch.object(remote_window, "_xprop", return_value=out):
                 self.assertEqual(remote_window._client_list(), [])
 

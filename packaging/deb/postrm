@@ -9,6 +9,12 @@ set -e
 case "$1" in
     remove|purge)
         rm -rf /usr/share/lumenrdc
+        # FreeRDP và các gói phụ thuộc do apt tự kéo về khi cài .deb đã được
+        # đánh dấu "tự động"; chúng chỉ mất khi chạy autoremove. Không tự gọi
+        # apt ở đây (maintainer script chạy trong lòng dpkg, không được đụng
+        # tới apt/dpkg), chỉ nhắc người dùng.
+        echo "LumenRDC: gỡ luôn FreeRDP và các gói phụ thuộc không còn ai dùng:" >&2
+        echo "  sudo apt autoremove" >&2
         ;;
 esac
 

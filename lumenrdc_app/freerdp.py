@@ -1,8 +1,8 @@
-"""Phát hiện binary FreeRDP và dịch :class:`Settings` sang tham số dòng lệnh.
+"""Detect the FreeRDP binary and translate :class:`Settings` into arguments.
 
-Bảng ánh xạ dưới đây được đối chiếu trực tiếp với bảng tham số của
-libfreerdp-client3 (lấy qua ``freerdp_client_print_command_line_help``),
-không phải chép từ tài liệu, nên khớp với đúng bản FreeRDP trên máy.
+The mapping table below is cross-checked directly against libfreerdp-client3's
+own argument table (obtained via ``freerdp_client_print_command_line_help``),
+not copied from documentation, so it matches the exact FreeRDP build on the machine.
 """
 
 from __future__ import annotations
@@ -16,8 +16,8 @@ from . import settings as S
 from . import WM_CLASS, env
 from .settings import Settings
 
-# Ưu tiên client X11: chỉ nó hỗ trợ /parent-window (chế độ nhúng) và chạy tốt
-# trên Wayland qua XWayland.
+# Prefer the X11 client: only it supports /parent-window (embedded mode) and it
+# runs fine on Wayland through XWayland.
 BINARY_CANDIDATES = [
     ("xfreerdp3", "x11"),
     ("xfreerdp", "x11"),
@@ -39,7 +39,7 @@ class FreeRdpNotFound(RuntimeError):
 
 
 def find_binary() -> tuple[str, str]:
-    """Trả về (đường dẫn, loại client). Ném FreeRdpNotFound nếu không có."""
+    """Return (path, client kind). Raises FreeRdpNotFound if none is found."""
     override = env("FREERDP") or None
     if override:
         if os.path.isfile(override) and os.access(override, os.X_OK):
@@ -61,19 +61,20 @@ def is_available() -> bool:
 
 
 # --------------------------------------------------------------------------
-# Dò khả năng của bản FreeRDP đang cài
+# Probe the capabilities of the installed FreeRDP build
 # --------------------------------------------------------------------------
 #
-# Vài kênh chuyển tiếp (camera, restricted-admin...) chỉ có ở một số bản
-# FreeRDP. Thay vì đoán, ta đọc bảng trợ giúp của đúng binary trên máy rồi bật
-# tính năng theo đó. Nhờ vậy UI hiển thị trung thực: cờ nào bản đang cài không
-# có thì vô hiệu hoá kèm giải thích, thay vì cho bấm rồi lặng lẽ không tác dụng.
+# Some redirection channels (camera, restricted-admin...) exist only in certain
+# FreeRDP builds. Rather than guessing, we read the help table of the exact
+# binary on the machine and enable features accordingly. That lets the UI stay
+# honest: a flag the installed build lacks is disabled with an explanation,
+# instead of being clickable and silently doing nothing.
 
 _help_cache: dict[str, str] = {}
 
 
 def _help_text(binary: str) -> str:
-    """Bảng trợ giúp của binary (đã gộp stdout+stderr), có nhớ đệm."""
+    """The binary's help table (stdout+stderr merged), cached."""
     if binary not in _help_cache:
         text = ""
         for flag in ("/help", "--help"):
@@ -91,11 +92,11 @@ def _help_text(binary: str) -> str:
 
 
 def supports(flag: str, binary: str | None = None) -> bool:
-    """Bản FreeRDP đang cài có cờ ``/<flag>`` không.
+    """Whether the installed FreeRDP build has the ``/<flag>`` flag.
 
-    ``flag`` là tên cờ không kèm dấu (ví dụ ``"camera"``). Không có FreeRDP,
-    hoặc không đọc được trợ giúp, thì trả về False — phía gọi phải coi tính năng
-    là không khả dụng.
+    ``flag`` is the flag name without a sigil (e.g. ``"camera"``). If FreeRDP is
+    missing, or the help can't be read, returns False — the caller must treat the
+    feature as unavailable.
     """
     if binary is None:
         try:
@@ -105,16 +106,16 @@ def supports(flag: str, binary: str | None = None) -> bool:
     text = _help_text(binary)
     if not text:
         return False
-    # FreeRDP liệt kê cờ dạng "/camera", một số cờ bật/tắt dạng "camera:...".
+    # FreeRDP lists flags as "/camera", some toggle flags as "camera:...".
     return f"/{flag}" in text or f" {flag}:" in text or f" {flag} " in text
 
 
 # --------------------------------------------------------------------------
-# Ánh xạ giá trị
+# Value mapping
 # --------------------------------------------------------------------------
 
-# FreeRDP không có mức "satellite" riêng; satellite là băng thông khá nhưng độ
-# trễ cao nên xếp cùng nhóm WAN.
+# FreeRDP has no separate "satellite" level; satellite is decent bandwidth but
+# high latency, so it's grouped with WAN.
 NETWORK_BY_CONNECTION_TYPE = {
     S.CONN_MODEM: "modem",
     S.CONN_BROADBAND_LOW: "broadband-low",
@@ -125,16 +126,16 @@ NETWORK_BY_CONNECTION_TYPE = {
     S.CONN_AUTODETECT: "auto",
 }
 
-# Dùng tên chứ không dùng số: chuỗi trợ giúp của FreeRDP đánh số ngược với
-# hằng số AUDIO_MODE_* của đặc tả RDP, còn tên thì không mơ hồ.
+# Use names, not numbers: FreeRDP's help numbers them the opposite way from the
+# RDP spec's AUDIO_MODE_* constants, whereas the names are unambiguous.
 AUDIO_MODE_NAME = {
     S.AUDIO_PLAY_LOCAL: "redirect",
     S.AUDIO_PLAY_REMOTE: "server",
     S.AUDIO_PLAY_NONE: "none",
 }
 
-# Bảy hiệu ứng của tab Experience -> cờ bật/tắt tương ứng của FreeRDP.
-# Phần tử None nghĩa là hiệu ứng đó xử lý riêng (persistent bitmap cache).
+# The seven Experience-tab effects -> the matching FreeRDP toggle flags.
+# A None element means that effect is handled separately (persistent bitmap cache).
 EFFECT_FLAGS = [
     "wallpaper",      # Desktop background
     "fonts",          # Font smoothing
@@ -145,7 +146,7 @@ EFFECT_FLAGS = [
     None,             # Persistent bitmap caching -> /cache:persist
 ]
 
-# Hệ số phóng đại FreeRDP chấp nhận cho /scale.
+# The scale factors FreeRDP accepts for /scale.
 ALLOWED_SCALES = (100, 140, 180)
 
 
@@ -158,7 +159,7 @@ def _toggle(flag: str, enabled: bool) -> str:
 
 
 def _drive_args(entries: list[str]) -> list[str]:
-    """Dịch danh sách ổ trong drivestoredirect sang cờ /drive của FreeRDP."""
+    """Translate the drivestoredirect drive list into FreeRDP /drive flags."""
     args: list[str] = []
     seen_all = False
     for entry in entries:
@@ -166,7 +167,7 @@ def _drive_args(entries: list[str]) -> list[str]:
         if not entry:
             continue
         if entry == "*":
-            # mstsc: mọi ổ hiện có + ổ cắm sau này.
+            # mstsc: every current drive + ones plugged in later.
             if not seen_all:
                 args.append("+drives")
                 args.append("/drive:hotplug,*")
@@ -193,14 +194,14 @@ def build_args(
     window_title: str | None = None,
     cert_fingerprint: str | None = None,
 ) -> list[str]:
-    """Sinh danh sách tham số cho FreeRDP (không gồm tên chương trình).
+    """Build the argument list for FreeRDP (without the program name).
 
-    ``password`` chỉ nên truyền khi tham số được nạp qua ``/args-from``,
-    nếu không mật khẩu sẽ lộ trong danh sách tiến trình.
+    ``password`` should only be passed when arguments are loaded via
+    ``/args-from``, otherwise the password would leak into the process list.
     """
     a: list[str] = []
 
-    # ------------------------------------------------------------ kết nối
+    # ------------------------------------------------------------ connection
     host = st.host
     port = st.port
     a.append(f"/v:{host}:{port}" if port != 3389 else f"/v:{host}")
@@ -212,7 +213,7 @@ def build_args(
     if password is not None:
         a.append(f"/p:{password}")
 
-    # ------------------------------------------------------------ hiển thị
+    # ------------------------------------------------------------ display
     if st.fullscreen:
         a.append("/f")
     else:
@@ -228,7 +229,7 @@ def build_args(
 
     a.append(f"/bpp:{st.session_bpp}")
 
-    # FreeRDP từ chối bật đồng thời hai tuỳ chọn này.
+    # FreeRDP refuses to enable both of these at once.
     if st.dynamic_resolution:
         a.append("+dynamic-resolution")
     elif st.smart_sizing:
@@ -236,43 +237,45 @@ def build_args(
 
     scale = st.desktopscalefactor
     if scale and scale != 100:
-        # /scale chỉ nhận 100|140|180 nên phải làm tròn về nấc gần nhất, còn
-        # /scale-desktop nhận 100..500 nên giữ được đúng tỷ lệ người dùng chọn
-        # cho ứng dụng desktop (chỗ chữ và biểu tượng nhỏ gây khó chịu nhất).
+        # /scale only accepts 100|140|180, so it must round to the nearest step,
+        # while /scale-desktop accepts 100..500 and thus keeps the exact ratio
+        # the user chose for desktop apps (where small text and icons hurt most).
         a.append(f"/scale:{_scale_for(scale)}")
         a.append(f"/scale-desktop:{max(100, min(500, scale))}")
 
     if not floatbar:
-        # Thanh kết nối do ứng dụng tự vẽ, nằm ở một cửa sổ X11 riêng. FreeRDP
-        # mặc định *grab* con chuột, mà đã có grab thì mọi cú bấm đi thẳng vào
-        # nó bất kể con trỏ đang nằm trên cửa sổ nào — thanh hiện ra nhưng bấm
-        # không ăn. Tắt grab đi thì chuột mới tới được nút.
+        # The connection bar is drawn by the app itself, in a separate X11
+        # window. FreeRDP *grabs* the mouse by default, and while grabbed every
+        # click goes straight to it no matter which window the pointer is over —
+        # the bar shows but its buttons don't respond. Turning off the grab lets
+        # the mouse reach the buttons.
         #
-        # Đánh đổi: ở chế độ toàn màn hình con trỏ không còn bị giữ trong phiên
-        # nữa. Với floatbar của chính FreeRDP thì không cần vì nó tự xử lý sự
-        # kiện bên trong tiến trình của mình.
+        # Trade-off: in full screen the pointer is no longer confined to the
+        # session. This isn't needed with FreeRDP's own floatbar because it
+        # handles the events inside its own process.
         a.append("-grab-mouse")
 
     if parent_window is not None:
-        # Chế độ nhúng: thanh kết nối do ta tự vẽ (ui/embed.py). Không bật
-        # floatbar của FreeRDP nữa, nếu không sẽ có hai thanh chồng nhau.
+        # Embedded mode: the connection bar is one we draw ourselves
+        # (ui/embed.py). Don't enable FreeRDP's floatbar too, or there would be
+        # two overlapping bars.
         a.append(f"/parent-window:{parent_window}")
-        # Phiên nằm trong cửa sổ của app, mà cửa sổ thì đổi kích thước được:
-        # không có một trong hai cờ này thì phóng to cửa sổ chỉ ra thêm viền
-        # đen. Tôn trọng lựa chọn của người dùng nếu họ đã tick một cờ.
+        # The session lives inside the app's window, and the window can be
+        # resized: without one of these two flags, enlarging the window just adds
+        # black borders. Respect the user's choice if they already ticked a flag.
         if not st.dynamic_resolution and not st.smart_sizing:
             a.append("+dynamic-resolution")
     elif st.display_connection_bar and floatbar:
         sticky = "on" if st.pin_connection_bar else "off"
-        # show:always chứ không phải show:fullscreen. Với show:fullscreen, bấm
-        # nút restore ở giữa là thanh biến mất cùng chế độ toàn màn hình, và
-        # không còn nút nào để quay lại — chỉ còn Ctrl+Alt+Enter.
+        # show:always, not show:fullscreen. With show:fullscreen, pressing the
+        # restore button in the middle makes the bar vanish along with full
+        # screen, leaving no button to get back — only Ctrl+Alt+Enter.
         a.append(f"/floatbar:sticky:{sticky},default:visible,show:always")
 
     a.append(f"/t:{window_title or default_window_title(st)}")
     a.append(f"/wm-class:{WM_CLASS}")
 
-    # ------------------------------------------------------ tài nguyên nội bộ
+    # ------------------------------------------------------ local resources
     a.append(f"/audio-mode:{AUDIO_MODE_NAME.get(st.audiomode, 'redirect')}")
     if st.audiomode == S.AUDIO_PLAY_LOCAL:
         a.append("/sound:sys:pulse")
@@ -280,7 +283,7 @@ def build_args(
         a.append("/microphone:sys:pulse")
 
     a.append(_toggle("clipboard", st.redirectclipboard))
-    # keyboardhook: 0 = tổ hợp phím áp dụng trên máy này -> không giành bàn phím.
+    # keyboardhook: 0 = key combinations apply on this computer -> don't grab the keyboard.
     a.append(_toggle("grab-keyboard", st.keyboardhook != S.KBD_LOCAL))
 
     if st.redirectprinters:
@@ -289,15 +292,15 @@ def build_args(
         a.append("/smartcard")
     if st.redirectcomports:
         a.append("/serial")
-    # camerastoredirect: chuyển tiếp camera [MS-RDPECAM] chỉ có ở FreeRDP mới.
-    # Chỉ phát cờ khi binary thực sự có /camera (dò qua supports()); bản cũ thì
-    # khoá vẫn được giữ nguyên trong .rdp để round-trip, còn UI vô hiệu hoá ô
-    # tương ứng kèm giải thích.
+    # camerastoredirect: camera redirection [MS-RDPECAM] exists only in newer
+    # FreeRDP. Only emit the flag when the binary actually has /camera (probed via
+    # supports()); on older builds the key is still preserved in the .rdp for
+    # round-trip, and the UI disables the matching checkbox with an explanation.
     if st.camerastoredirect.strip() and supports("camera"):
         a.append("/camera")
     a.extend(_drive_args(st.drives))
 
-    # ------------------------------------------------------------ trải nghiệm
+    # ------------------------------------------------------------ experience
     a.append(f"/network:{NETWORK_BY_CONNECTION_TYPE.get(st.connection_type, 'auto')}")
     for index, flag in enumerate(EFFECT_FLAGS):
         if flag is None:
@@ -311,9 +314,9 @@ def build_args(
     if st.videoplaybackmode:
         a.append("+video")
 
-    # ------------------------------------------------------------- bảo mật
+    # ------------------------------------------------------------- security
     if cert_fingerprint:
-        # Chứng chỉ đã được người dùng chấp nhận ở hộp thoại của ta.
+        # The certificate the user already accepted in our dialog.
         a.append(f"/cert:fingerprint:sha256:{cert_fingerprint}")
     elif st.authentication_level == S.AUTH_CONNECT_NO_WARN:
         a.append("/cert:ignore")
@@ -326,8 +329,9 @@ def build_args(
         a.append("-nego")
     if st.administrative_session:
         a.append("/admin")
-    # /restrictedAdmin của mstsc: FreeRDP có /restricted-admin tương đương. Chỉ
-    # phát khi binary có cờ này (bản cũ không có) để tránh làm hỏng dòng lệnh.
+    # mstsc's /restrictedAdmin: FreeRDP has an equivalent /restricted-admin. Only
+    # emit it when the binary has the flag (older builds don't) to avoid breaking
+    # the command line.
     if st.restricted_admin and supports("restricted-admin"):
         a.append("/restricted-admin")
 
@@ -339,13 +343,13 @@ def build_args(
         if st.gatewaydomain:
             gw.append(f"d:{st.gatewaydomain}")
         gw.append("type:auto")
-        # "detect" = thử nối thẳng trước rồi mới qua gateway, đúng ý cả hai chế
-        # độ "chỉ khi cần" lẫn "bỏ qua gateway với địa chỉ nội bộ".
+        # "detect" = try a direct connection first, then go through the gateway,
+        # matching both "only if needed" and "bypass gateway for local addresses".
         direct_first = st.gatewayusagemethod in (S.GW_IF_NEEDED, S.GW_BYPASS_LOCAL)
         gw.append("usage-method:" + ("detect" if direct_first else "direct"))
         a.append("/gateway:" + ",".join(gw))
 
-    # ------------------------------------------------- chương trình khởi động
+    # ------------------------------------------------- startup program
     if st.remoteapplicationmode and st.remoteapplicationprogram:
         app = [f"program:{st.remoteapplicationprogram}"]
         if st.remoteapplicationname:
@@ -362,30 +366,30 @@ def build_args(
 
 
 def default_window_title(st: Settings) -> str:
-    """Tiêu đề cửa sổ phiên, đúng định dạng mstsc dùng."""
+    """The session window title, in the format mstsc uses."""
     host = st.host or "Remote Desktop"
     return f"{host} - Remote Desktop Connection"
 
 
 # --------------------------------------------------------------------------
-# Mã thoát
+# Exit codes
 # --------------------------------------------------------------------------
 
-# Phiên kết thúc bình thường: mstsc không hiện hộp thoại nào trong các trường
-# hợp này, ta cũng vậy. Mã 12 là ERRINFO_LOGOFF_BY_USER — máy chủ báo phiên đã
-# được đăng xuất, đây là kết thúc hợp lệ chứ không phải lỗi.
+# A normal session end: mstsc shows no dialog in these cases, and neither do we.
+# Code 12 is ERRINFO_LOGOFF_BY_USER — the server reports the session was logged
+# off; this is a valid end, not an error.
 NORMAL_EXIT_CODES = frozenset({0, 2, 11, 12})
 
-# Các mã dưới đây đo trực tiếp trên xfreerdp3 3.30.0 bằng cách tái hiện từng
-# tình huống, không chép từ tài liệu. Mã không có trong bảng sẽ hiển thị kèm
-# phần cuối của stderr để còn lần được nguyên nhân.
-# Sai tài khoản/mật khẩu. Tách thành hằng vì cửa sổ chính bắt riêng mã này để
-# hỏi lại thông tin đăng nhập, đúng như mstsc.
+# The codes below were measured directly on xfreerdp3 3.30.0 by reproducing each
+# situation, not copied from documentation. A code not in the table is shown with
+# the tail of stderr so the cause can still be traced.
+# Wrong account/password. Split into a constant because the main window catches
+# this code specifically to re-ask for credentials, just like mstsc.
 EXIT_AUTH_FAILED = 134
 
-# Câu chữ bám theo đúng thông báo mstsc hiện trên Windows cho từng tình huống,
-# để người quen mstsc đọc thấy y hệt. Riêng lỗi "không kết nối được" là khối ba
-# lý do kinh điển của mstsc.
+# The wording tracks mstsc's exact messages on Windows for each situation, so
+# someone used to mstsc reads the same thing. In particular the "can't connect"
+# error is mstsc's classic block of three reasons.
 CANNOT_CONNECT = (
     "Remote Desktop can't connect to the remote computer for one of these "
     "reasons:\n"
@@ -413,19 +417,19 @@ EXIT_CODES = {
 }
 
 
-# Khi rớt mạng, FreeRDP (bật auto-reconnect) in ra stderr những dòng kiểu
-# "reconnect attempt 3 of 20" / "Network disconnect, reconnecting". Ta dò các
-# dòng này để hiện thông báo kiểu mstsc thay vì để người dùng ngồi nhìn màn
-# hình đơ. Câu chữ khác nhau theo phiên bản FreeRDP nên bắt rộng.
+# On a dropped connection, FreeRDP (with auto-reconnect on) prints lines to
+# stderr like "reconnect attempt 3 of 20" / "Network disconnect, reconnecting".
+# We detect these to show an mstsc-style message rather than leaving the user
+# staring at a frozen screen. The wording varies by FreeRDP version, so match broadly.
 _RECONNECT_ATTEMPT = re.compile(r"reconnect.*?(\d+)\s*(?:of|/)\s*(\d+)", re.I)
 _RECONNECT_HINT = re.compile(r"\breconnect", re.I)
 
 
 def reconnect_status(line: str) -> str | None:
-    """Nếu dòng stderr là tín hiệu tự kết nối lại, trả về câu để hiện cho người
-    dùng (giọng mstsc); không phải thì trả None.
+    """If the stderr line signals auto-reconnect, return a sentence to show the
+    user (mstsc voice); otherwise return None.
 
-    Bắt hai mức: có kèm "N of M" thì hiện số lần thử, không thì hiện câu chung.
+    Two levels: with an "N of M" show the attempt count, otherwise a generic line.
     """
     m = _RECONNECT_ATTEMPT.search(line)
     if m:
@@ -436,11 +440,11 @@ def reconnect_status(line: str) -> str | None:
 
 
 def describe_exit(code: int, stderr_tail: str = "") -> str | None:
-    """Mô tả lý do phiên kết thúc; trả về None nếu kết thúc bình thường."""
+    """Describe why the session ended; return None if it ended normally."""
     if code in NORMAL_EXIT_CODES:
         return None
     if code < 0:
-        # Popen.wait() trả về -N khi tiến trình bị tín hiệu N kết thúc.
+        # Popen.wait() returns -N when the process is killed by signal N.
         message = f"FreeRDP was terminated by signal {-code}."
     else:
         message = EXIT_CODES.get(code) or f"FreeRDP exited with code {code}."

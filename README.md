@@ -12,9 +12,9 @@ in your desktop keyring, and FreeRDP does the protocol work.
 
 ![Platform](https://img.shields.io/badge/platform-Linux%20(GTK%203)-4c8fd0)
 ![Engine](https://img.shields.io/badge/engine-FreeRDP%202%20%7C%203-success)
-![Version](https://img.shields.io/badge/version-1.0.1-blue)
+![Version](https://img.shields.io/badge/version-1.0.2-blue)
 ![Package](https://img.shields.io/badge/package-.deb-orange)
-![Tests](https://img.shields.io/badge/tests-196%20passing-success)
+![Tests](https://img.shields.io/badge/tests-224%20passing-success)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Made in Vietnam](https://img.shields.io/badge/made%20in-Vietnam%20%F0%9F%87%BB%F0%9F%87%B3-red)
 
@@ -65,8 +65,14 @@ in your desktop keyring, and FreeRDP does the protocol work.
   `/admin` `/prompt` `/public` `/edit`, slashes and all.
 - ☀️ **One palette, always light** — a dark GTK theme is overridden for this process
   only, so the app never comes out half dark and half light.
+- ⬆️ **Update notifications** — the *About* tab has a **Check for updates** button, and
+  can check automatically at most once a day. When a newer release is on GitHub a thin
+  bar offers **View** to open the download. It only ever contacts `api.github.com`,
+  sends nothing about you, and turns off with the checkbox or `LUMENRDC_NO_UPDATE_CHECK=1`.
 
-> Nothing is sent anywhere. The app talks to your RDP server and to your keyring.
+> The only place LumenRDC ever reaches is your RDP server, your keyring, and — for the
+> update check alone — GitHub's public release API. Turn the update check off and it
+> talks to nothing but your server and keyring.
 
 ---
 
@@ -74,13 +80,13 @@ in your desktop keyring, and FreeRDP does the protocol work.
 
 ### Option A — download the `.deb` (no git, no build)
 
-**[⬇️ Download LumenRDC 1.0.1 (.deb)](https://github.com/nguyenhuuducit91/LumenRDC/releases/latest)**
+**[⬇️ Download LumenRDC 1.0.2 (.deb)](https://github.com/nguyenhuuducit91/LumenRDC/releases/latest)**
 
 Or from a terminal — two lines, nothing else needed:
 
 ```bash
-wget https://github.com/nguyenhuuducit91/LumenRDC/releases/download/v1.0.1/lumenrdc_1.0.1.deb
-sudo apt install ./lumenrdc_1.0.1.deb
+wget https://github.com/nguyenhuuducit91/LumenRDC/releases/download/v1.0.2/lumenrdc_1.0.2.deb
+sudo apt install ./lumenrdc_1.0.2.deb
 ```
 
 `apt` pulls in FreeRDP, GTK and the rest by itself. Then run `lumenrdc`, or find
@@ -88,14 +94,14 @@ sudo apt install ./lumenrdc_1.0.1.deb
 fingers already type that.
 
 > Use `apt install ./file.deb` — with the `./`. Without it apt looks for a *package named*
-> `lumenrdc_1.0.1.deb` in the archives and fails. `dpkg -i` also works but does not
+> `lumenrdc_1.0.2.deb` in the archives and fails. `dpkg -i` also works but does not
 > install dependencies; if you used it, run `sudo apt install -f` afterwards.
 
 **Verify what you downloaded** (optional):
 
 ```bash
-wget https://github.com/nguyenhuuducit91/LumenRDC/releases/download/v1.0.1/lumenrdc_1.0.1.deb.sha256
-sha256sum -c lumenrdc_1.0.1.deb.sha256      # -> lumenrdc_1.0.1.deb: OK
+wget https://github.com/nguyenhuuducit91/LumenRDC/releases/download/v1.0.2/lumenrdc_1.0.2.deb.sha256
+sha256sum -c lumenrdc_1.0.2.deb.sha256      # -> lumenrdc_1.0.2.deb: OK
 ```
 
 | | |
@@ -107,7 +113,7 @@ sha256sum -c lumenrdc_1.0.1.deb.sha256      # -> lumenrdc_1.0.1.deb: OK
 | Recommended | `gir1.2-secret-1` + `libsecret-tools` (keyring), `python3-cryptography` (certificate details), `x11-utils` (connection bar over a multi-monitor session) — apt installs these too |
 | Menu, icons, MIME type | registered by the package's dpkg triggers |
 | Update | download the newer `.deb` and `apt install ./…` over it |
-| Uninstall | `sudo apt remove lumenrdc` |
+| Uninstall | `sudo apt remove lumenrdc` (add `&& sudo apt autoremove` to drop FreeRDP and the other auto-installed dependencies too) |
 
 Your settings live in `~/.config/lumenrdc` and your passwords in the desktop keyring;
 neither is touched by installing, updating or removing the package.
@@ -117,8 +123,8 @@ neither is touched by installing, updating or removing the package.
 ```bash
 git clone https://github.com/nguyenhuuducit91/LumenRDC.git
 cd LumenRDC
-./packaging/build-deb.sh          # -> dist/lumenrdc_1.0.1.deb
-sudo apt install ./dist/lumenrdc_1.0.1.deb
+./packaging/build-deb.sh          # -> dist/lumenrdc_1.0.2.deb
+sudo apt install ./dist/lumenrdc_1.0.2.deb
 ```
 
 Or build and install in one step: `./packaging/build-deb.sh --install`.
@@ -130,17 +136,26 @@ a build for other people is written up in [docs/release.md](docs/release.md).
 ### Option C — into your home directory, no root
 
 ```bash
-./packaging/install.sh              # installs into ~/.local
-./packaging/install.sh --no-deps    # don't offer to install FreeRDP
-./packaging/install.sh --no-alias   # don't touch ~/.bashrc or ~/.zshrc
-./packaging/install.sh --no-fonts   # don't offer to install the Selawik font
-./packaging/install.sh --uninstall  # put everything back
+./packaging/install.sh                          # installs into ~/.local
+./packaging/install.sh --no-deps                # don't offer to install FreeRDP
+./packaging/install.sh --no-alias               # don't touch ~/.bashrc or ~/.zshrc
+./packaging/install.sh --no-fonts               # don't offer to install the Selawik font
+./packaging/install.sh --uninstall              # put everything back (asks before touching apt packages)
+./packaging/install.sh --uninstall --purge-deps # also remove the apt packages it installed
+./packaging/install.sh --uninstall --keep-deps  # leave them, don't ask
 ```
 
 The app itself needs no root. Only the FreeRDP step does: when no FreeRDP binary is
 found, the script runs `sudo apt install freerdp3-x11` (falling back to `freerdp2-x11`
 or `freerdp-x11` depending on your release) and may ask for your password. Already have
 it? That step is skipped.
+
+Every apt package the script installs for you (FreeRDP, optionally the Selawik font) is
+recorded. On `--uninstall` it offers to remove exactly those again — and only those, so
+shared packages such as `python3-gi` or `gir1.2-gtk-3.0` are never touched, nor is a
+FreeRDP you already had before. Pass `--purge-deps` to remove them without asking, or
+`--keep-deps` to leave them; with no answer available (piped input) it keeps them and
+prints the command to remove them later.
 
 ### Option D — straight from the source tree
 
@@ -253,7 +268,8 @@ lumenrdc_app/
   certs.py         fetching the server certificate, the trusted-host store
   creds.py         passwords in the keyring
   profiles.py      a saved profile per computer
-  config.py        config directory, most-recently-used list
+  config.py        config directory, most-recently-used list, state.json
+  updates.py       checking GitHub Releases for a newer version
   backend.py       picks the GDK backend before GTK opens the display
   cli.py           slash-style command line
   ui/
@@ -266,7 +282,7 @@ lumenrdc_app/
     style.css        metrics and colours of the app
     tabs/            the five tabs, plus About
 packaging/         .desktop, MIME type, icons, install.sh, build-deb.sh
-tests/             196 automated tests
+tests/             219 automated tests
 docs/              plan and progress notes
 ```
 

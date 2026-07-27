@@ -1,16 +1,17 @@
-"""Nhúng phiên FreeRDP vào cửa sổ ứng dụng (Phase 4 — thử nghiệm, opt-in).
+"""Embed the FreeRDP session in the app window (advanced — on by default).
 
-Mặc định mstsc-cho-Linux để FreeRDP mở cửa sổ riêng kèm `/floatbar` — đã rất
-giống mstsc. Chế độ nhúng dựng thêm một thanh kết nối (connection bar) do ta tự
-vẽ và đặt phiên ngay trong cửa sổ app, đúng cảm giác mstsc trên Windows.
+By default LumenRDC lets FreeRDP open its own window with `/floatbar` — already
+very mstsc-like. Embedded mode adds a connection bar we draw ourselves and puts
+the session right inside the app window, matching how mstsc feels on Windows.
 
-**Ràng buộc kỹ thuật:** FreeRDP chỉ nhận `/parent-window:<XID>` khi cả hai chạy
-dưới X11, và `Gtk.Socket` cũng chỉ hoạt động dưới X11. Trên phiên Wayland ta ép
-`GDK_BACKEND=x11` cho cả tiến trình (qua XWayland) *trước khi* GTK mở màn hình —
-xem :func:`force_x11_if_requested`. Nếu vì lý do gì không lấy được XID, phía gọi
-phải tự lùi về chế độ cửa sổ rời (:func:`can_embed` trả False).
+**Technical constraint:** FreeRDP only accepts `/parent-window:<XID>` when both
+run under X11, and `Gtk.Socket` only works under X11 too. On a Wayland session we
+force `GDK_BACKEND=x11` for the whole process (via XWayland) *before* GTK opens
+the display — see :func:`force_x11_if_requested`. If for any reason the XID can't
+be obtained, the caller must fall back to a separate window
+(:func:`can_embed` returns False).
 
-Bật bằng biến môi trường ``LUMENRDC_EMBED=1``.
+Turn it off with the environment variable ``LUMENRDC_EMBED=0``.
 """
 
 from __future__ import annotations
@@ -21,19 +22,19 @@ from gi.repository import Gdk, GLib, Gtk, Pango
 
 from .. import backend as _backend
 
-# Tên máy dài thì cắt bớt ở cuối chứ không đẩy các nút ra khỏi thanh.
+# A long host name is truncated at the end rather than pushing the buttons off the bar.
 _ELLIPSIZE_END = Pango.EllipsizeMode.END
 
 
-# Hai hàm này sống ở lumenrdc_app.backend — module đó không import gi, nên
-# __main__ gọi được trước khi GTK mở display. Nhắc lại tên ở đây cho những chỗ
-# gọi cũ (và cho test) khỏi phải biết chuyện tách module.
+# These two functions live in lumenrdc_app.backend — that module doesn't import
+# gi, so __main__ can call it before GTK opens the display. Re-exported here so
+# old call sites (and tests) don't need to know about the module split.
 wants_embed = _backend.wants_embed
 force_x11_if_requested = _backend.force_x11_if_requested
 
 
 def backend_is_x11() -> bool:
-    """Display hiện tại có phải X11 không (Gtk.Socket cần điều này)."""
+    """Whether the current display is X11 (Gtk.Socket requires it)."""
     try:
         from gi.repository import Gdk
 
@@ -44,41 +45,43 @@ def backend_is_x11() -> bool:
 
 
 def socket_available() -> bool:
-    """GTK build này có Gtk.Socket không (thiếu ở một số bản GTK tối giản)."""
+    """Whether this GTK build has Gtk.Socket (missing from some minimal GTK builds)."""
     return hasattr(Gtk, "Socket")
 
 
 def can_embed() -> bool:
-    """Có đủ điều kiện kỹ thuật để nhúng phiên vào cửa sổ không.
+    """Whether the technical conditions to embed the session are met.
 
-    Tất cả cùng đúng: người dùng bật LUMENRDC_EMBED, display là X11, và có
-    Gtk.Socket. Sai bất kỳ điều nào thì phía gọi lùi về cửa sổ rời.
+    All must hold: the user enabled LUMENRDC_EMBED, the display is X11, and
+    Gtk.Socket is available. If any is false, the caller falls back to a separate
+    window.
     """
     return wants_embed() and backend_is_x11() and socket_available()
 
 
 def should_embed(settings) -> bool:
-    """Có nên nhúng **phiên này** không.
+    """Whether **this session** should be embedded.
 
-    Ngoài điều kiện kỹ thuật còn một ràng buộc về tính năng: **"Use all my
-    monitors" và chế độ nhúng loại trừ nhau.** Khi có ``/parent-window``,
-    FreeRDP lấy kích thước cửa sổ cha làm màn hình duy nhất và bỏ qua bố cục
-    nhiều màn hình — muốn phiên trải ra mọi màn hình thì phải để FreeRDP tự mở
-    cửa sổ của nó. Tính năng thắng phần thẩm mỹ: gặp multimon thì không nhúng,
-    đổi lại thanh kết nối là floatbar của FreeRDP.
+    Beyond the technical conditions there's a feature constraint: **"Use all my
+    monitors" and embedding are mutually exclusive.** With ``/parent-window``,
+    FreeRDP takes the parent window's size as its only screen and ignores the
+    multi-monitor layout — to span the session across every monitor you must let
+    FreeRDP open its own window. Function beats aesthetics: with multimon, don't
+    embed, and the connection bar becomes FreeRDP's floatbar instead.
     """
     return can_embed() and not settings.use_multimon
 
 
 class ConnectionBar(Gtk.Box):
-    """Thanh kết nối ở đỉnh cửa sổ phiên, dựng theo mstsc.
+    """The connection bar at the top of the session window, built like mstsc's.
 
-    Bố cục của mstsc: nút ghim bên trái, tên máy ở giữa, rồi thu nhỏ / phóng to
-    / đóng bên phải. Nút bấm dùng icon symbolic của theme; nếu theme thiếu icon
-    thì lùi về ký tự để thanh không bị trống chỗ.
+    mstsc's layout: the pin button on the left, the host name in the middle, then
+    minimize / maximize / close on the right. Buttons use the theme's symbolic
+    icons; if the theme lacks an icon, fall back to a character so the bar isn't
+    left with a gap.
 
-    Font và màu do ``style.css`` quy định (lớp ``lumen-connection-bar``) nên
-    thanh dùng đúng bộ chữ với phần còn lại của ứng dụng.
+    Font and colors are set by ``style.css`` (the ``lumen-connection-bar`` class)
+    so the bar uses the same typeface as the rest of the app.
     """
 
     def __init__(
@@ -101,9 +104,9 @@ class ConnectionBar(Gtk.Box):
 
         self.get_style_context().add_class("lumen-connection-bar")
 
-        # Ghim bên trái, ba nút cửa sổ bên phải, tên máy ở giữa. Hai bên nằm
-        # trong một SizeGroup nên rộng bằng nhau — nếu không, phần giữa lệch về
-        # phía ghim và chữ không nằm đúng tâm thanh.
+        # Pin on the left, the three window buttons on the right, host name in the
+        # middle. Both sides are in a SizeGroup so they're equally wide —
+        # otherwise the middle drifts toward the pin and the text isn't centered.
         left = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         right = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         sides = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
@@ -123,11 +126,12 @@ class ConnectionBar(Gtk.Box):
         self.title_label.set_ellipsize(_ELLIPSIZE_END)
         self.title_label.set_max_width_chars(60)
         self.title_label.set_xalign(0.5)
-        # Tên có thể bị cắt "…" khi thanh hẹp; tooltip cho xem đầy đủ.
+        # The name may be truncated to "…" when the bar is narrow; the tooltip shows it in full.
         self.title_label.set_tooltip_text(title)
         self.title_label.get_style_context().add_class("lumen-connection-title")
-        # Nhấn đúp tên máy = bật/tắt toàn màn hình, đúng như nhấn đúp thanh tiêu
-        # đề cửa sổ. Bọc trong EventBox vì Gtk.Label không nhận sự kiện chuột.
+        # Double-clicking the host name toggles full screen, just like
+        # double-clicking a window title bar. Wrapped in an EventBox because
+        # Gtk.Label doesn't receive mouse events.
         if allow_fullscreen:
             title_box = Gtk.EventBox()
             title_box.add(self.title_label)
@@ -141,11 +145,10 @@ class ConnectionBar(Gtk.Box):
             right, "window-close-symbolic", "\N{MULTIPLICATION SIGN}", "Close",
             self._disconnect, style_class="lumen-close",
         )
-        # Nút toàn màn hình chỉ có ở chế độ nhúng, nơi cửa sổ phiên là của ta.
-        # Khi FreeRDP tự sở hữu cửa sổ (bật "Use all my monitors") thì không
-        # cách nào bên ngoài đảo được chế độ toàn màn hình của nó một cách chắc
-        # chắn — xem allow_fullscreen bên dưới. Thà không có nút còn hơn có một
-        # nút bấm không ăn.
+        # The full-screen button exists only in embedded mode, where the session
+        # window is ours. When FreeRDP owns the window ("Use all my monitors" on),
+        # there's no reliable way from outside to toggle its full-screen state —
+        # see allow_fullscreen below. Better no button than one that doesn't respond.
         self.fullscreen_btn = None
         if allow_fullscreen:
             self.fullscreen_btn = self._add_button(
@@ -159,14 +162,14 @@ class ConnectionBar(Gtk.Box):
         )
 
     def set_fullscreen_state(self, is_fullscreen: bool) -> None:
-        """Đổi icon nút giữa theo trạng thái thật của cửa sổ.
+        """Change the middle button's icon to match the window's real state.
 
-        Trạng thái lấy từ ``window-state-event`` chứ không phải từ một cờ tự
-        đếm, nên bấm F11 hay dùng nút của trình quản lý cửa sổ vẫn khớp.
-        Chỉ đổi **nội dung** của icon, tuyệt đối không thay widget con của nút.
-        Chế độ không nhúng dò trạng thái cửa sổ FreeRDP theo chu kỳ và gọi hàm
-        này liên tục; tháo widget con ra rồi lắp lại giữa lúc người dùng đang
-        nhấn thì GTK mất luôn cú nhấn đó — nút bấm mãi không ăn.
+        The state comes from ``window-state-event`` rather than a self-counted
+        flag, so pressing F11 or using the window manager's button stays in sync.
+        Only change the icon's **content**, never swap the button's child widget.
+        Non-embedded mode polls FreeRDP's window state periodically and calls this
+        constantly; detaching and reattaching the child mid-click makes GTK lose
+        that click — the button would never respond.
         """
         if self.fullscreen_btn is None or is_fullscreen == self._fullscreen_state:
             return
@@ -190,7 +193,7 @@ class ConnectionBar(Gtk.Box):
         if style_class:
             btn.get_style_context().add_class(style_class)
         btn.connect("clicked", lambda *_: handler())
-        # pack_end nên nút thêm trước nằm ngoài cùng bên phải.
+        # pack_end, so the button added first sits furthest right.
         box.pack_end(btn, False, False, 0)
         return btn
 
@@ -202,7 +205,7 @@ class ConnectionBar(Gtk.Box):
         return self.pin.get_active()
 
     def set_pin_handler(self, handler) -> None:
-        """Ai chứa thanh thì tự quyết định làm gì khi bỏ ghim."""
+        """Whoever hosts the bar decides what to do when it's unpinned."""
         self._on_pin_toggled = handler
 
     def _on_pin(self, button) -> None:
@@ -218,7 +221,7 @@ class ConnectionBar(Gtk.Box):
             self._on_toggle_fullscreen()
 
     def _on_title_click(self, _widget, event) -> bool:
-        # Chỉ phản ứng với nhấn đúp chuột trái, giống nhấn đúp thanh tiêu đề.
+        # Only react to a left double-click, like double-clicking a title bar.
         if event.type == Gdk.EventType.DOUBLE_BUTTON_PRESS and event.button == 1:
             self._toggle_fullscreen()
             return True
@@ -230,7 +233,7 @@ class ConnectionBar(Gtk.Box):
 
 
 def _bar_icon(icon_name: str, fallback: str) -> Gtk.Widget:
-    """Icon symbolic của theme, lùi về một ký tự nếu theme không có."""
+    """A theme symbolic icon, falling back to a character if the theme lacks it."""
     theme = Gtk.IconTheme.get_default()
     if theme is not None and theme.has_icon(icon_name):
         return Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.MENU)
@@ -238,28 +241,30 @@ def _bar_icon(icon_name: str, fallback: str) -> Gtk.Widget:
 
 
 class ConnectionBarWindow(Gtk.Window):
-    """Thanh kết nối trong một cửa sổ riêng, nổi trên cửa sổ phiên.
+    """The connection bar in its own window, floating over the session window.
 
-    **Vì sao phải là cửa sổ riêng:** FreeRDP cắm cửa sổ X11 của nó vào
-    ``Gtk.Socket``, mà cửa sổ X11 con luôn được vẽ *đè lên* mọi widget GTK cùng
-    toplevel. Để thanh nằm trong cùng cửa sổ với ô cắm thì khi FreeRDP nở rộng
-    (lúc chuyển toàn màn hình, hoặc khi ``+dynamic-resolution`` đổi cỡ) nó phủ
-    lên thanh: thanh vẫn thấy nhưng chuột bấm vào lại rơi xuống cửa sổ FreeRDP,
-    nên nút chỉ ăn lần đầu. Một toplevel riêng thì không bao giờ bị phủ.
+    **Why a separate window:** FreeRDP plugs its X11 window into ``Gtk.Socket``,
+    and a child X11 window is always drawn *on top of* every GTK widget in the
+    same toplevel. If the bar were in the same window as the socket, then when
+    FreeRDP expands (going full screen, or when ``+dynamic-resolution`` resizes
+    it) it covers the bar: the bar is still visible but clicks on it fall through
+    to the FreeRDP window, so the buttons only work the first time. A separate
+    toplevel is never covered.
 
-    Đây cũng đúng cách mstsc làm: connection bar của nó là một cửa sổ riêng.
+    This is also how mstsc does it: its connection bar is a separate window.
 
-    Bỏ ghim thì thanh trượt lên gần hết, chừa một vạch mỏng; rê chuột vào vạch
-    đó là nó trượt xuống lại.
+    Unpinned, the bar slides almost all the way up, leaving a thin sliver;
+    hovering over that sliver slides it back down.
     """
 
-    SLIVER = 3          # số điểm ảnh còn ló ra khi thanh đã thu lên
+    SLIVER = 3          # pixels left showing once the bar is retracted
 
     def __init__(self, parent: Gtk.Window | None, bar: ConnectionBar, *, anchor=None):
-        """``parent`` là cửa sổ phiên nhúng, hoặc None khi bám cửa sổ FreeRDP.
+        """``parent`` is the embedded session window, or None when anchoring to
+        FreeRDP's window.
 
-        ``anchor()`` trả về ``(x, y, rộng)`` của vùng cần bám — dùng cho chế độ
-        không nhúng, nơi ta không có widget GTK nào cho cửa sổ đó.
+        ``anchor()`` returns ``(x, y, width)`` of the region to anchor to — used in
+        non-embedded mode, where we have no GTK widget for that window.
         """
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
         self.bar = bar
@@ -270,14 +275,14 @@ class ConnectionBarWindow(Gtk.Window):
         self.set_resizable(False)
         self.set_skip_taskbar_hint(True)
         self.set_skip_pager_hint(True)
-        # DOCK chứ không phải UTILITY: mutter ép cửa sổ thường nằm trong vùng
-        # làm việc, nên thanh bị đẩy xuống dưới thanh panel (y=32) thay vì sát
-        # mép trên, và lúc bỏ ghim cũng không trượt lên âm được. Cửa sổ kiểu
-        # dock thì đặt ở đâu cũng được và vẫn nổi trên cửa sổ toàn màn hình.
+        # DOCK, not UTILITY: mutter forces ordinary windows to stay in the work
+        # area, so the bar gets pushed below the panel (y=32) instead of flush to
+        # the top edge, and when unpinned it can't slide up past zero. A dock-type
+        # window can be placed anywhere and still floats over full-screen windows.
         self.set_type_hint(Gdk.WindowTypeHint.DOCK)
         self.set_keep_above(True)
-        # Không nhận focus: gõ phím vẫn đi thẳng vào phiên từ xa, nhưng nút bấm
-        # thì vẫn ăn chuột bình thường.
+        # Doesn't take focus: keystrokes still go straight to the remote session,
+        # but the buttons still respond to the mouse normally.
         self.set_accept_focus(False)
         self.set_focus_on_map(False)
         if parent is not None:
@@ -287,8 +292,9 @@ class ConnectionBarWindow(Gtk.Window):
         c.apply_theme_class(self)
         self.get_style_context().add_class("lumen-connection-window")
 
-        # Nền trong suốt để hai góc dưới bo tròn không lòi ra nền xám của cửa
-        # sổ. Không có compositor thì bỏ qua, góc chỉ hơi vuông.
+        # A transparent background so the two rounded bottom corners don't reveal
+        # the window's gray background. Without a compositor, skip it — the corners
+        # are just slightly square.
         screen = self.get_screen()
         visual = screen.get_rgba_visual() if screen is not None else None
         if visual is not None and screen.is_composited():
@@ -302,17 +308,17 @@ class ConnectionBarWindow(Gtk.Window):
         self.connect("enter-notify-event", self._on_enter)
         self.connect("leave-notify-event", self._on_leave)
 
-        # Cửa sổ phiên đổi vị trí / kích thước / trạng thái thì thanh bám theo.
+        # When the session window moves / resizes / changes state, the bar follows.
         if parent is not None:
             parent.connect("configure-event", lambda *_: (self.reposition(), False)[1])
             parent.connect("window-state-event", self._on_parent_state)
             parent.connect("hide", lambda *_: self.hide())
             parent.connect("destroy", lambda *_: self.destroy())
 
-    # ------------------------------------------------------------------ vị trí
+    # ------------------------------------------------------------------ position
 
     def _target(self) -> tuple[int, int, int] | None:
-        """(x, y, rộng) của vùng thanh phải bám vào."""
+        """(x, y, width) of the region the bar must anchor to."""
         if self._anchor is not None:
             return self._anchor()
         if self._parent is None:
@@ -326,7 +332,7 @@ class ConnectionBarWindow(Gtk.Window):
         return px, py, gdk_parent.get_width()
 
     def reposition(self) -> None:
-        """Đặt thanh vào giữa mép trên của vùng đang bám."""
+        """Place the bar centered on the top edge of the anchored region."""
         target = self._target()
         if target is None or not self.get_visible():
             return
@@ -338,10 +344,10 @@ class ConnectionBarWindow(Gtk.Window):
 
     @property
     def _shown(self) -> bool:
-        """Thanh đang ở vị trí đầy đủ, hay đã thu lên còn một vạch."""
+        """Whether the bar is at full position, or retracted to a sliver."""
         return self.bar.pinned or self._peeking
 
-    # --------------------------------------------------------------- ghim / ẩn
+    # --------------------------------------------------------------- pin / hide
 
     _peeking = False
 
@@ -356,7 +362,7 @@ class ConnectionBarWindow(Gtk.Window):
         return False
 
     def _on_leave(self, _widget, event) -> bool:
-        # INFERIOR: chuột chỉ nhảy vào widget con, chưa rời khỏi thanh.
+        # INFERIOR: the pointer only moved into a child widget, it hasn't left the bar.
         if event.detail == Gdk.NotifyType.INFERIOR:
             return False
         if not self.bar.pinned and self._peeking:
@@ -379,14 +385,14 @@ class ConnectionBarWindow(Gtk.Window):
 
 
 class SessionView(Gtk.Box):
-    """Khung chứa phiên nhúng: chỉ có ô cắm cửa sổ FreeRDP.
+    """The container for the embedded session: just the FreeRDP window socket.
 
-    Thanh kết nối **không** nằm ở đây mà trong :class:`ConnectionBarWindow` —
-    xem docstring của lớp đó để biết vì sao.
+    The connection bar is **not** here but in :class:`ConnectionBarWindow` — see
+    that class's docstring for why.
 
-    ``on_disconnect(view)`` được gọi khi người dùng bấm nút ngắt trên thanh kết
-    nối. ``xid`` chỉ có sau khi widget được realize; phía gọi nên khởi chạy
-    :class:`~lumenrdc_app.session.Session` sau đó.
+    ``on_disconnect(view)`` is called when the user presses the disconnect button
+    on the connection bar. ``xid`` is only available after the widget is realized;
+    the caller should start the :class:`~lumenrdc_app.session.Session` afterward.
     """
 
     def __init__(
@@ -415,12 +421,12 @@ class SessionView(Gtk.Box):
         self.socket.set_vexpand(True)
         self.pack_start(self.socket, True, True, 0)
 
-        # FreeRDP đóng cửa sổ con -> phiên kết thúc.
+        # FreeRDP closed the child window -> the session ended.
         self.socket.connect("plug-removed", self._on_plug_removed)
 
     @property
     def xid(self) -> int:
-        """XID của ô cắm; 0 nếu chưa realize hoặc không phải X11."""
+        """The socket's XID; 0 if not realized yet or not X11."""
         try:
             return int(self.socket.get_id())
         except Exception:
@@ -435,18 +441,19 @@ class SessionView(Gtk.Box):
             self._on_disconnect(self)
 
     def _on_plug_removed(self, _socket) -> bool:
-        # Trả True: giữ Gtk.Socket lại để ta tự dọn thay vì nó tự huỷ.
+        # Return True: keep the Gtk.Socket so we clean it up ourselves rather than it self-destructing.
         if self._on_disconnect is not None:
             self._on_disconnect(self)
         return True
 
 
 class SessionWindow(Gtk.Window):
-    """Cửa sổ chứa một phiên nhúng.
+    """The window that holds an embedded session.
 
-    Tách khỏi cửa sổ chính để phần nhúng thử nghiệm không đụng tới hộp thoại
-    kết nối, và để về sau dễ mở nhiều phiên (mỗi phiên một cửa sổ/ tab).
-    ``on_disconnect(window)`` gọi khi người dùng bấm ngắt trên thanh kết nối.
+    Kept apart from the main window so the embedding doesn't touch the connection
+    dialog, and to make it easy later to open several sessions (one window/tab
+    each). ``on_disconnect(window)`` is called when the user presses disconnect on
+    the connection bar.
     """
 
     def __init__(
@@ -477,16 +484,17 @@ class SessionWindow(Gtk.Window):
             pinned=pinned,
         )
         self.add(self.view)
-        # Đóng cửa sổ bằng nút của trình quản lý cửa sổ = ngắt phiên. Trả True để
-        # không tự huỷ ngay; luồng kết thúc phiên sẽ dọn cửa sổ.
+        # Closing the window with the window manager's button = disconnect. Return
+        # True so it doesn't self-destruct immediately; the session-end path cleans
+        # up the window.
         self.connect("delete-event", lambda *_: (self._disconnect(), True)[1])
-        # Trạng thái toàn màn hình đọc từ chính trình quản lý cửa sổ, không tự
-        # đếm: bấm F11, dùng nút của WM hay đổi bằng nút trên thanh đều khớp.
+        # The full-screen state is read from the window manager itself, not
+        # self-counted: F11, the WM's button, or the bar's button all stay in sync.
         self.connect("window-state-event", self._on_window_state)
         self.connect("key-press-event", self._on_key_press)
 
-        # Thanh kết nối sống trong cửa sổ riêng nổi bên trên (xem
-        # ConnectionBarWindow) để cửa sổ X11 của FreeRDP không phủ mất nó.
+        # The connection bar lives in a separate window floating above (see
+        # ConnectionBarWindow) so FreeRDP's X11 window doesn't cover it.
         self.bar_window = ConnectionBarWindow(self, self.view.bar)
 
         if fullscreen:
@@ -505,7 +513,7 @@ class SessionWindow(Gtk.Window):
         return self._fullscreen
 
     def toggle_fullscreen(self) -> None:
-        """Nút giữa trên thanh kết nối: phóng to / thu về cửa sổ, như mstsc."""
+        """The middle button on the connection bar: maximize / restore the window, like mstsc."""
         if self._fullscreen:
             self.unfullscreen()
         else:
@@ -516,8 +524,8 @@ class SessionWindow(Gtk.Window):
         if state != self._fullscreen:
             self._fullscreen = state
             self.view.bar.set_fullscreen_state(state)
-            # Cửa sổ đổi cỡ thì thanh phải bám theo mép trên mới. Đợi một vòng
-            # để trình quản lý cửa sổ kịp đặt vị trí cuối cùng.
+            # When the window resizes, the bar must follow the new top edge. Wait
+            # one loop for the window manager to settle on the final position.
             GLib.idle_add(self._reposition_bar)
         return False
 
@@ -526,9 +534,9 @@ class SessionWindow(Gtk.Window):
         return False
 
     def _on_key_press(self, _widget, event) -> bool:
-        """F11 và Ctrl+Alt+Break — hai phím quen của mstsc và của Linux.
+        """F11 and Ctrl+Alt+Break — the keys familiar from mstsc and Linux.
 
-        Ctrl+Alt+Enter để dành cho FreeRDP: phím đó do tiến trình con bắt.
+        Ctrl+Alt+Enter is left to FreeRDP: that key is caught by the child process.
         """
         ctrl_alt = (
             event.state & Gdk.ModifierType.CONTROL_MASK

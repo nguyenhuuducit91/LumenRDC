@@ -1,8 +1,9 @@
-"""Tab About — kiểm phần thuần dữ liệu.
+"""The About tab — the pure-data parts.
 
-Dựng widget thật cần GTK và một display, thuộc phần kiểm thủ công; ở đây chỉ
-canh mấy thứ dễ hỏng âm thầm: file ảnh QR có thật trong gói, phiên bản hiện
-trên tab đúng là phiên bản của gói, và các đường liên kết đúng dạng.
+Building the real widgets needs GTK and a display, which is part of manual
+testing; here we only guard the things that break silently: the QR image files
+really ship in the package, the version shown on the tab is the package version,
+and the links are well-formed.
 """
 
 from __future__ import annotations
@@ -15,11 +16,11 @@ from lumenrdc_app.ui.tabs import about
 
 class AssetsTest(unittest.TestCase):
     def test_qr_files_shipped(self):
-        # install.sh và build-deb.sh chép nguyên lumenrdc_app, nên ảnh phải nằm
-        # trong gói chứ không phải ngoài repo.
+        # install.sh and build-deb.sh copy lumenrdc_app whole, so the images must
+        # live inside the package, not outside the repo.
         for _caption, filename in about.DONATE_QR:
             path = about.asset(filename)
-            self.assertTrue(os.path.isfile(path), f"thiếu {filename}")
+            self.assertTrue(os.path.isfile(path), f"missing {filename}")
             self.assertIn("lumenrdc_app", path)
 
     def test_assets_inside_package(self):
@@ -32,17 +33,17 @@ class ContentTest(unittest.TestCase):
         from lumenrdc_app import __version__
 
         self.assertTrue(__version__)
-        # Tab hiện "v" + __version__; đọc thẳng biến để khỏi lệch khi lên bản.
+        # The tab shows "v" + __version__; read the variable directly so it can't drift on a bump.
         self.assertEqual(about.__dict__["__version__"], __version__)
 
     def test_links_well_formed(self):
         self.assertIn("@", about.EMAIL)
         self.assertTrue(about.PHONE.isdigit())
-        # Số hiển thị chỉ khác số quay ở dấu cách.
+        # The displayed number differs from the dialing number only by spaces.
         self.assertEqual(about.PHONE_TEXT.replace(" ", ""), about.PHONE)
 
     def test_github_link_present(self):
-        # Dòng GitHub trong khối Developer lấy URL từ gói, không hard-code.
+        # The GitHub row in the Developer block takes its URL from the package, not hard-coded.
         from lumenrdc_app import GITHUB_URL
 
         self.assertTrue(GITHUB_URL.startswith("https://github.com/"))
@@ -50,7 +51,7 @@ class ContentTest(unittest.TestCase):
 
 
 class LanguageTest(unittest.TestCase):
-    """Chữ hiển thị phải là tiếng Anh — bắt lỗi sót lại chuỗi tiếng Việt."""
+    """Visible strings must be English — catch any leftover Vietnamese."""
 
     VIETNAMESE = "ăâđêôơưàảãáạằẳẵắặèẻẽéẹìỉĩíịòỏõóọùủũúụỳỷỹýỵ"
 
@@ -66,10 +67,10 @@ class LanguageTest(unittest.TestCase):
         for text in visible:
             lowered = text.lower()
             found = [ch for ch in self.VIETNAMESE if ch in lowered]
-            self.assertEqual(found, [], f"còn tiếng Việt trong: {text}")
+            self.assertEqual(found, [], f"Vietnamese left in: {text}")
 
     def test_developer_name_kept_as_is(self):
-        # Tên riêng thì giữ nguyên dấu, không phiên âm.
+        # A personal name keeps its diacritics, not transliterated.
         self.assertEqual(about.DEVELOPER, "Nguyễn Hữu Đức")
 
 

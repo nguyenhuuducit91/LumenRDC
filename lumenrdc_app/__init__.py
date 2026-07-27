@@ -1,42 +1,45 @@
-"""LumenRDC — trình kết nối máy tính từ xa (RDP) cho Linux.
+"""LumenRDC — a remote desktop (RDP) client for Linux.
 
-Giao diện GTK: hộp thoại nhỏ với ô Computer/User, bấm "Show Options" mở ra năm
-tab General / Display / Local Resources / Experience / Advanced. Giao thức do
-FreeRDP đảm nhiệm; phần này lo giao diện, file cấu hình và thông tin đăng nhập.
+GTK interface: a small dialog with Computer/User fields; pressing "Show Options"
+opens five tabs — General / Display / Local Resources / Experience / Advanced.
+FreeRDP handles the protocol; this part handles the interface, the config file
+and the credentials.
 
-Cấu trúc:
+Layout:
 
-  rdpfile   đọc/ghi file .rdp, giữ đúng định dạng để dùng chung được
-  settings  model cấu hình, ánh xạ 1-1 với khoá trong .rdp
-  freerdp   dò binary FreeRDP và dịch Settings sang tham số dòng lệnh
-  creds     lưu mật khẩu vào keyring của desktop (libsecret)
-  certs     lấy vân tay chứng chỉ máy chủ và ghi nhớ máy đã tin cậy
-  session   chạy và theo dõi tiến trình FreeRDP
-  ui        giao diện GTK3
+  rdpfile   read/write .rdp files, keeping the format so they interoperate
+  settings  the config model, one property per .rdp key
+  freerdp   detect the FreeRDP binary and translate Settings into arguments
+  creds     store passwords in the desktop keyring (libsecret)
+  certs     fetch the server certificate fingerprint and remember trusted hosts
+  session   run and watch the FreeRDP process
+  updates   check GitHub Releases for a newer version
+  ui        the GTK3 interface
 """
 
-__version__ = "1.0.1"
+__version__ = "1.0.2"
 APP_ID = "io.github.nguyenhuuducit91.LumenRDC"
 APP_BRAND = "LumenRDC"
 APP_NAME = "LumenRDC"
 GITHUB_URL = "https://github.com/nguyenhuuducit91/LumenRDC"
 
-# WM_CLASS phải giống nhau ở cửa sổ GTK của ta và cờ /wm-class truyền cho
-# FreeRDP, nếu không dock tách chúng thành hai biểu tượng riêng. Cũng phải khớp
-# StartupWMClass trong file .desktop.
+# WM_CLASS must match between our GTK window and the /wm-class flag passed to
+# FreeRDP, otherwise the dock splits them into two separate icons. It must also
+# match StartupWMClass in the .desktop file.
 WM_CLASS = "lumenrdc"
 
-# Tên cũ, còn dùng để đọc dữ liệu của bản trước khi đổi tên (xem config.py và
-# creds.py). Bỏ được khi không còn ai chạy bản 0.x nữa.
+# Old names, still used to read data from the version before the rename (see
+# config.py and creds.py). Can be dropped once no one runs the 0.x builds.
 LEGACY_ID = "com.vietis.mstsc"
 LEGACY_NAME = "mstsc"
 
 
 def env(name: str, default: str = "") -> str:
-    """Đọc biến môi trường của app: ``LUMENRDC_<name>``, lùi về ``MSTSC_<name>``.
+    """Read an app environment variable: ``LUMENRDC_<name>``, falling back to
+    ``MSTSC_<name>``.
 
-    Bản 0.x đặt tên biến theo tiền tố MSTSC_; script và tài liệu của người dùng
-    có thể vẫn dùng, nên vẫn nhận — chỉ là không quảng cáo nữa.
+    The 0.x builds prefixed their variables with MSTSC_; user scripts and docs
+    may still use them, so they are still accepted — just no longer advertised.
     """
     import os
 

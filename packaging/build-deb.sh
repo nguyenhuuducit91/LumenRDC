@@ -1,24 +1,24 @@
 #!/bin/sh
-# Đóng gói LumenRDC thành file .deb để cài bằng apt/dpkg trên Ubuntu.
+# Package LumenRDC into a .deb for installing with apt/dpkg on Ubuntu.
 #
-#   ./packaging/build-deb.sh                dựng ra dist/lumenrdc_<ver>-1_all.deb
-#   ./packaging/build-deb.sh --output DIR   để file .deb ở chỗ khác
-#   ./packaging/build-deb.sh --revision N   thêm số revision Debian (mặc định không)
-#   ./packaging/build-deb.sh --install      dựng xong cài luôn (cần sudo)
+#   ./packaging/build-deb.sh                build dist/lumenrdc_<ver>-1_all.deb
+#   ./packaging/build-deb.sh --output DIR   put the .deb somewhere else
+#   ./packaging/build-deb.sh --revision N   add a Debian revision number (none by default)
+#   ./packaging/build-deb.sh --install      build then install it (needs sudo)
 #
-# Gói làm đúng những việc install.sh làm, chỉ khác chỗ đặt file và cách lo
-# phụ thuộc:
+# The package does exactly what install.sh does, differing only in where files
+# go and how dependencies are handled:
 #
-#                    install.sh                  gói .deb
-#   phạm vi          một người dùng (~/.local)   cả máy (/usr)
-#   FreeRDP          tự gọi apt-get install      khai trong Depends, apt lo
-#   GTK, Python      chỉ cảnh báo nếu thiếu      khai trong Depends
-#   menu, MIME, icon chép rồi gọi update-*       dpkg trigger tự chạy
-#   alias            ghi vào ~/.bashrc, ~/.zshrc không cần — /usr/bin sẵn PATH
-#   gỡ ra            install.sh --uninstall      sudo apt remove lumenrdc
+#                    install.sh                  .deb package
+#   scope            one user (~/.local)         whole machine (/usr)
+#   FreeRDP          runs apt-get install        declared in Depends, apt handles it
+#   GTK, Python      only warns if missing       declared in Depends
+#   menu, MIME, icon copy then call update-*      dpkg triggers run automatically
+#   alias            written to ~/.bashrc/.zshrc not needed — /usr/bin is on PATH
+#   uninstall        install.sh --uninstall      sudo apt remove lumenrdc
 #
-# Không cần debhelper: gói thuần dữ liệu, Architecture: all, nên dpkg-deb là
-# đủ. Chỉ cần dpkg-deb (gói dpkg, máy Ubuntu nào cũng có sẵn).
+# No debhelper needed: a pure-data package, Architecture: all, so dpkg-deb is
+# enough. Only dpkg-deb is required (the dpkg package, present on every Ubuntu).
 
 set -eu
 
@@ -28,7 +28,7 @@ src=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
 APP_ID="io.github.nguyenhuuducit91.LumenRDC"
 PKG="lumenrdc"
-# Lệnh phụ mang tên chương trình tương ứng của Windows, cho người quen tay.
+# A secondary command with the corresponding Windows program name, for habit.
 COMPAT="mstsc"
 
 outdir="$src/dist"
@@ -40,45 +40,45 @@ while [ $# -gt 0 ]; do
         --output=*)     outdir=${1#--output=} ;;
         --output|-o)
             shift
-            [ $# -gt 0 ] || { echo "build-deb.sh: --output cần một thư mục" >&2; exit 2; }
+            [ $# -gt 0 ] || { echo "build-deb.sh: --output needs a directory" >&2; exit 2; }
             outdir=$1 ;;
         --revision=*)   revision=${1#--revision=} ;;
         --revision)
             shift
-            [ $# -gt 0 ] || { echo "build-deb.sh: --revision cần một số" >&2; exit 2; }
+            [ $# -gt 0 ] || { echo "build-deb.sh: --revision needs a number" >&2; exit 2; }
             revision=$1 ;;
         --help|-h)      usage; exit 0 ;;
-        *)              echo "build-deb.sh: tham số lạ: $1" >&2; exit 2 ;;
+        *)              echo "build-deb.sh: unknown argument: $1" >&2; exit 2 ;;
     esac
     shift
 done
 
 command -v dpkg-deb >/dev/null 2>&1 || {
-    echo "build-deb.sh: thiếu dpkg-deb. Cài: sudo apt install dpkg-dev" >&2
+    echo "build-deb.sh: dpkg-deb is missing. Install: sudo apt install dpkg-dev" >&2
     exit 1
 }
 
-# Phiên bản lấy thẳng từ mã nguồn để khỏi phải nhớ sửa hai chỗ.
+# Take the version straight from the source so it isn't kept in two places.
 version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' "$src/lumenrdc_app/__init__.py")
-[ -n "$version" ] || { echo "build-deb.sh: không đọc được __version__" >&2; exit 1; }
+[ -n "$version" ] || { echo "build-deb.sh: couldn't read __version__" >&2; exit 1; }
 
-# Người bảo trì gói. Không lấy từ git config: máy nào build cũng ra một địa chỉ
-# khác nhau, và địa chỉ công ty của người dựng không phải danh tính của dự án.
-# Ghi đè bằng biến môi trường DEB_MAINTAINER khi cần.
+# The package maintainer. Not taken from git config: every build machine would
+# produce a different address, and the builder's company address isn't the
+# project's identity. Override with the DEB_MAINTAINER environment variable.
 maintainer=${DEB_MAINTAINER:-"Nguyen Huu Duc <nguyenhuuducit91@users.noreply.github.com>"}
 
-# Phiên bản đầy đủ: không có --revision thì dùng dạng "native" (chỉ 1.0.0),
-# tên file .deb cũng gọn theo — lumenrdc_1.0.0.deb.
+# The full version: without --revision use the "native" form (just 1.0.0), and
+# the .deb file name stays compact too — lumenrdc_1.0.0.deb.
 full_version=$version${revision:+-$revision}
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT INT TERM
 
 # --------------------------------------------------------------------------
-# Cây file y như lúc đã cài: /usr/bin, /usr/share/…
+# The file tree exactly as installed: /usr/bin, /usr/share/…
 #
-# Launcher tự dò gói theo đường "<thư mục chứa nó>/../share/lumenrdc", nên đặt
-# ở /usr/bin là nó tìm thấy /usr/share/lumenrdc/lumenrdc_app, không phải sửa gì.
+# The launcher locates the package via "<its own dir>/../share/lumenrdc", so
+# placed in /usr/bin it finds /usr/share/lumenrdc/lumenrdc_app with no changes.
 # --------------------------------------------------------------------------
 mkdir -p "$stage/DEBIAN" \
          "$stage/usr/bin" \
@@ -95,7 +95,7 @@ find "$stage/usr/share/lumenrdc/lumenrdc_app" -type f -exec chmod 644 {} +
 find "$stage/usr/share/lumenrdc/lumenrdc_app" -type d -exec chmod 755 {} +
 
 install -m 755 "$src/lumenrdc" "$stage/usr/bin/lumenrdc"
-# Symlink tương đối: dpkg giữ nguyên, và không phụ thuộc thư mục dựng.
+# Relative symlink: dpkg preserves it, and it doesn't depend on the build dir.
 ln -sf lumenrdc "$stage/usr/bin/$COMPAT"
 
 sed "s|@EXEC@|/usr/bin/lumenrdc|g" "$src/packaging/$APP_ID.desktop" \
@@ -112,11 +112,11 @@ install -m 644 "$src/packaging/$APP_ID.xml" \
 install -m 644 "$src/packaging/deb/copyright" "$stage/usr/share/doc/$PKG/copyright"
 [ -f "$src/README.md" ] && install -m 644 "$src/README.md" "$stage/usr/share/doc/$PKG/README.md"
 
-# Changelog: dpkg đòi có, và phải nén. Ngày tháng lấy theo giờ chạy lệnh.
+# Changelog: dpkg requires one, and it must be compressed. The date is the run time.
 cat > "$stage/usr/share/doc/$PKG/changelog.Debian" <<EOF
 $PKG ($full_version) unstable; urgency=medium
 
-  * Bản dựng từ mã nguồn tại $(git -C "$src" rev-parse --short HEAD 2>/dev/null || echo "cây làm việc").
+  * Built from source at $(git -C "$src" rev-parse --short HEAD 2>/dev/null || echo "working tree").
 
  -- $maintainer  $(date -R)
 EOF
@@ -124,14 +124,14 @@ gzip -9n "$stage/usr/share/doc/$PKG/changelog.Debian"
 chmod 644 "$stage/usr/share/doc/$PKG/changelog.Debian.gz"
 
 # --------------------------------------------------------------------------
-# Phần điều khiển của gói
+# The package's control part
 # --------------------------------------------------------------------------
 for s in postinst prerm postrm; do
     install -m 755 "$src/packaging/deb/$s" "$stage/DEBIAN/$s"
 done
 
-# mktemp tạo thư mục 0700 và umask của người dựng có thể là 002; đồng bộ hết
-# về 755 để gói cài ra không mang quyền lạ.
+# mktemp makes a 0700 directory and the builder's umask may be 002; normalize
+# everything to 755 so the installed package carries no odd permissions.
 chmod 755 "$stage"
 find "$stage/usr" -type d -exec chmod 755 {} +
 
@@ -142,36 +142,36 @@ sed -e "s|@VERSION@|$full_version|" \
     "$src/packaging/deb/control.in" > "$stage/DEBIAN/control"
 chmod 644 "$stage/DEBIAN/control"
 
-# md5sums: đường dẫn tính từ gốc gói, không có "./" ở đầu.
+# md5sums: paths relative to the package root, with no leading "./".
 (cd "$stage" && find usr -type f -exec md5sum {} + | sort -k2) > "$stage/DEBIAN/md5sums"
 chmod 644 "$stage/DEBIAN/md5sums"
 
 # --------------------------------------------------------------------------
 mkdir -p "$outdir"
 deb="$outdir/${PKG}_${full_version}.deb"
-# --root-owner-group: file trong gói thuộc root:root dù dựng bằng người thường.
+# --root-owner-group: files in the package are root:root even when built as a normal user.
 dpkg-deb --build --root-owner-group "$stage" "$deb" >/dev/null
 
-# Checksum để đăng kèm file trên trang Releases: người tải về đối chiếu được
-# mà không cần tin vào đường truyền. Định dạng chuẩn của sha256sum nên kiểm
-# bằng "sha256sum -c" là xong.
+# A checksum to publish alongside the file on the Releases page: downloaders can
+# verify it without trusting the transport. It's the standard sha256sum format,
+# so checking with "sha256sum -c" just works.
 if command -v sha256sum >/dev/null 2>&1; then
     (cd "$outdir" && sha256sum "$(basename "$deb")" > "$(basename "$deb").sha256")
 fi
 
-echo "Đã dựng: $deb"
+echo "Built: $deb"
 dpkg-deb --info "$deb" | sed -n '2,6p'
 echo
-echo "Cài:  sudo apt install $deb"
-echo "Gỡ:   sudo apt remove $PKG"
+echo "Install:  sudo apt install $deb"
+echo "Remove:   sudo apt remove $PKG"
 if [ -f "$deb.sha256" ]; then
     echo
     echo "Checksum: $deb.sha256"
     cat "$deb.sha256"
     echo
-    echo "Phát hành: đăng cả hai file lên"
+    echo "Release: upload both files to"
     echo "  https://github.com/nguyenhuuducit91/LumenRDC/releases/new?tag=v$version"
-    echo "Xem docs/release.md cho các bước còn lại."
+    echo "See docs/release.md for the remaining steps."
 fi
 
 if [ "$do_install" = 1 ]; then
@@ -181,7 +181,7 @@ if [ "$do_install" = 1 ]; then
     elif command -v sudo >/dev/null 2>&1; then
         sudo apt-get install -y "$deb"
     else
-        echo "build-deb.sh: không có sudo, tự cài giúp: apt install $deb" >&2
+        echo "build-deb.sh: no sudo; install it yourself: apt install $deb" >&2
         exit 1
     fi
 fi

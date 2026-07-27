@@ -1,8 +1,8 @@
-"""Model cấu hình kết nối, ánh xạ 1-1 với các khoá trong file .rdp.
+"""The connection config model, mapping 1-to-1 onto the keys in a .rdp file.
 
-Nguồn sự thật là một :class:`~lumenrdc_app.rdpfile.RdpFile` bên trong, nên mọi
-khoá lạ do mstsc/Windows sinh ra đều được giữ nguyên khi Save As.
-Các property dưới đây chỉ là lớp truy cập có kiểu cho phần UI dùng.
+The source of truth is an internal :class:`~lumenrdc_app.rdpfile.RdpFile`, so
+every unknown key produced by mstsc/Windows is preserved on Save As. The
+properties below are just a typed access layer for the UI to use.
 """
 
 from __future__ import annotations
@@ -12,13 +12,13 @@ import os
 from .rdpfile import RdpFile
 
 # --------------------------------------------------------------------------
-# Hằng số theo đúng ngữ nghĩa của mstsc
+# Constants with mstsc's exact semantics
 # --------------------------------------------------------------------------
 
 SCREEN_MODE_WINDOWED = 1
 SCREEN_MODE_FULLSCREEN = 2
 
-# connection type — thứ tự đúng combo "Choose your connection speed" của mstsc
+# connection type — the exact order of mstsc's "Choose your connection speed" combo
 CONN_MODEM = 1              # Modem (56 kbps)
 CONN_BROADBAND_LOW = 2      # Low-speed broadband (256 kbps - 2 Mbps)
 CONN_SATELLITE = 3          # Satellite (2 Mbps - 16 Mbps with high latency)
@@ -51,7 +51,7 @@ KBD_LOCAL = 0               # On this computer
 KBD_REMOTE = 1              # On the remote computer
 KBD_FULLSCREEN_ONLY = 2     # Only when using the full screen
 
-# authentication level — nhóm "Server authentication" ở tab Advanced
+# authentication level — the "Server authentication" group on the Advanced tab
 AUTH_CONNECT_NO_WARN = 0    # Connect and don't warn me
 AUTH_DO_NOT_CONNECT = 1     # Do not connect
 AUTH_WARN = 2               # Warn me
@@ -61,7 +61,7 @@ GW_DISABLED = 0             # Do not use an RD Gateway server
 GW_ALWAYS = 1               # Always use an RD Gateway server
 GW_IF_NEEDED = 2            # Use only if direct connection fails
 GW_DEFAULT = 3              # Use the default RD Gateway settings
-GW_BYPASS_LOCAL = 4         # Bypass RD Gateway for local addresses (mặc định)
+GW_BYPASS_LOCAL = 4         # Bypass RD Gateway for local addresses (default)
 
 # gatewaycredentialssource
 GW_CRED_NTLM = 0            # Ask for password (NTLM)
@@ -75,7 +75,7 @@ COLOR_DEPTHS = [
     (32, "Highest Quality (32 bit)"),
 ]
 
-# Các bước của thanh trượt "Display configuration" ở tab Display.
+# The steps of the "Display configuration" slider on the Display tab.
 RESOLUTION_STEPS = [
     (640, 480), (800, 600), (1024, 768), (1152, 864), (1280, 720),
     (1280, 768), (1280, 800), (1280, 960), (1280, 1024), (1360, 768),
@@ -83,8 +83,8 @@ RESOLUTION_STEPS = [
     (1680, 1050), (1920, 1080), (1920, 1200), (2560, 1440), (3840, 2160),
 ]
 
-# Bảy hiệu ứng ở tab Experience: (nhãn hiển thị, khoá .rdp, đảo nghĩa?)
-# "đảo nghĩa" = khoá .rdp lưu dạng "disable ..." nên tick = 0.
+# The seven effects on the Experience tab: (display label, .rdp key, inverted?)
+# "inverted" = the .rdp key is stored as "disable ..." so ticked = 0.
 EXPERIENCE_EFFECTS = [
     ("Desktop background", "disable wallpaper", True),
     ("Font smoothing", "allow font smoothing", False),
@@ -95,10 +95,10 @@ EXPERIENCE_EFFECTS = [
     ("Persistent bitmap caching", "bitmapcachepersistenable", False),
 ]
 
-# Hiệu ứng nào bật theo từng tốc độ kết nối. Đây là bảng tái dựng theo hành vi
-# quan sát được của mstsc; Microsoft không công bố bảng chính thức, nên nếu bạn
-# đối chiếu với một bản Windows cụ thể và thấy lệch thì chỉnh ở đây.
-# Thứ tự phần tử khớp EXPERIENCE_EFFECTS.
+# Which effects are on for each connection speed. This table is reconstructed
+# from mstsc's observed behavior; Microsoft publishes no official table, so if
+# you compare against a specific Windows build and see a difference, adjust it
+# here. Element order matches EXPERIENCE_EFFECTS.
 EXPERIENCE_PRESETS = {
     CONN_MODEM:          (False, False, False, False, False, False, True),
     CONN_BROADBAND_LOW:  (False, False, False, False, False, True,  True),
@@ -108,11 +108,11 @@ EXPERIENCE_PRESETS = {
     CONN_LAN:            (True,  True,  True,  True,  True,  True,  True),
 }
 
-# Giá trị mặc định của một kết nối mới, đúng như Default.rdp mstsc sinh ra.
+# Default values for a new connection, exactly as mstsc's Default.rdp produces.
 DEFAULTS: list[tuple[str, str, str]] = [
     ("screen mode id", "i", "2"),
-    # mstsc để "use multimon" = 0; ta bật sẵn vì gần như ai cũng muốn dùng hết
-    # màn hình đang có. File .rdp đã lưu vẫn thắng giá trị mặc định này.
+    # mstsc leaves "use multimon" = 0; we turn it on because nearly everyone
+    # wants to use all their monitors. A saved .rdp file still beats this default.
     ("use multimon", "i", "1"),
     ("desktopwidth", "i", "1920"),
     ("desktopheight", "i", "1080"),
@@ -126,9 +126,10 @@ DEFAULTS: list[tuple[str, str, str]] = [
     ("networkautodetect", "i", "1"),
     ("bandwidthautodetect", "i", "1"),
     ("displayconnectionbar", "i", "1"),
-    # Ghim sẵn thanh kết nối: đa số muốn nó ở yên đó thay vì trượt lên rồi phải
-    # rê chuột tìm lại. Thêm vào DEFAULTS để giá trị được ghi hẳn ra file .rdp,
-    # không để client khác đoán khi thiếu khoá. File đã lưu vẫn thắng.
+    # Pin the connection bar by default: most people want it to stay put rather
+    # than slide up and have to hunt for it with the mouse. Added to DEFAULTS so
+    # the value is written into the .rdp file rather than left for another client
+    # to guess when the key is missing. A saved file still wins.
     ("pinconnectionbar", "i", "1"),
     ("enableworkspacereconnect", "i", "0"),
     ("disable wallpaper", "i", "0"),
@@ -200,17 +201,19 @@ def _str_prop(key: str, default: str = ""):
 
 
 class Settings:
-    """Cấu hình một kết nối RDP."""
+    """The configuration of a single RDP connection."""
 
     def __init__(self, rdp: RdpFile | None = None):
         self.rdp = rdp if rdp is not None else RdpFile()
-        # Mật khẩu không bao giờ được ghi vào .rdp ở dạng đọc được; giữ trong
-        # bộ nhớ cho phiên hiện tại, lưu lâu dài thì dùng module creds.
+        # The password is never written into the .rdp in readable form; it's kept
+        # in memory for the current session, and stored long-term via the creds
+        # module.
         self.password: str | None = None
         self.save_credentials = False
-        # Chế độ Restricted Admin (/restrictedAdmin của mstsc): không đăng
-        # nhập bằng mật khẩu tới máy đích. mstsc chỉ bật qua dòng lệnh, không có
-        # khoá .rdp chuẩn, nên đây là cờ tạm trong phiên chứ không ghi ra file.
+        # Restricted Admin mode (mstsc's /restrictedAdmin): no password logon to
+        # the target machine. mstsc only enables it from the command line, there
+        # is no standard .rdp key, so this is a per-session flag not written to
+        # the file.
         self.restricted_admin = False
 
     @classmethod
@@ -245,9 +248,9 @@ class Settings:
 
     @property
     def host(self) -> str:
-        """Phần tên máy, đã bỏ cổng."""
+        """The host part, with the port removed."""
         addr = self.full_address
-        if addr.startswith("["):                       # IPv6 dạng [::1]:3389
+        if addr.startswith("["):                       # IPv6 like [::1]:3389
             end = addr.find("]")
             return addr[: end + 1] if end > 0 else addr
         return addr.rsplit(":", 1)[0] if ":" in addr else addr
@@ -267,18 +270,18 @@ class Settings:
 
     @property
     def display_username(self) -> str:
-        """Tên đăng nhập dạng hiển thị: DOMAIN\\user nếu có domain."""
+        """The username for display: DOMAIN\\user if there is a domain."""
         if self.domain and "\\" not in self.username and "@" not in self.username:
             return f"{self.domain}\\{self.username}"
         return self.username
 
     def set_display_username(self, value: str) -> None:
-        """Nhận DOMAIN\\user, user@domain hoặc user; tách ra hai trường."""
+        """Accept DOMAIN\\user, user@domain or user; split into the two fields."""
         value = (value or "").strip()
         if "\\" in value:
             self.domain, self.username = value.split("\\", 1)
         else:
-            # user@domain là UPN — mstsc giữ nguyên trong username, domain rỗng.
+            # user@domain is a UPN — mstsc keeps it whole in username, domain empty.
             self.username = value
             if "@" in value:
                 self.domain = ""
@@ -324,7 +327,7 @@ class Settings:
 
     @property
     def drives(self) -> list[str]:
-        """Danh sách ổ đã chọn. '*' nghĩa là mọi ổ, kể cả ổ cắm sau này."""
+        """The selected drives. '*' means all drives, including ones plugged in later."""
         raw = self.drivestoredirect.strip()
         return [d for d in (p.strip() for p in raw.split(";")) if d]
 
@@ -351,7 +354,7 @@ class Settings:
         self.rdp.set_bool(key, (not enabled) if inverted else enabled)
 
     def apply_experience_preset(self, conn_type: int) -> None:
-        """Đặt 7 hiệu ứng theo tốc độ kết nối, giống mstsc khi đổi combo."""
+        """Set the 7 effects by connection speed, like mstsc when the combo changes."""
         preset = EXPERIENCE_PRESETS.get(conn_type)
         if preset is None:
             return
@@ -376,17 +379,17 @@ class Settings:
 
     @property
     def gateway_enabled(self) -> bool:
-        # GW_BYPASS_LOCAL cũng là "có dùng gateway", chỉ khác ở chỗ địa chỉ nội
-        # bộ thì đi thẳng. Mặc định của kết nối mới là 4 nhưng hostname rỗng
-        # nên vẫn không kích hoạt gateway.
+        # GW_BYPASS_LOCAL also counts as "uses a gateway", it just sends local
+        # addresses directly. A new connection defaults to 4, but with an empty
+        # hostname the gateway still isn't activated.
         return self.gatewayusagemethod in (
             GW_ALWAYS,
             GW_IF_NEEDED,
             GW_BYPASS_LOCAL,
         ) and bool(self.gatewayhostname)
 
-    # ------------------------------ Programs (không có tab riêng ở Win11 UI,
-    # nhưng vẫn đọc/ghi đầy đủ để round-trip file .rdp không mất dữ liệu)
+    # ------------------------------ Programs (no dedicated tab in the Win11 UI,
+    # but still read/written in full so the .rdp file round-trips without loss)
 
     alternate_shell = _str_prop("alternate shell")
     shell_working_directory = _str_prop("shell working directory")
@@ -395,10 +398,10 @@ class Settings:
     remoteapplicationprogram = _str_prop("remoteapplicationprogram")
     remoteapplicationcmdline = _str_prop("remoteapplicationcmdline")
 
-    # ------------------------------------------------------------- tiện ích
+    # ------------------------------------------------------------- utilities
 
     def credential_key(self) -> str:
-        """Khoá định danh credential, tương đương TERMSRV/<host> của Windows."""
+        """The credential identifier key, the equivalent of Windows' TERMSRV/<host>."""
         return f"{self.host.lower()}|{self.domain.lower()}|{self.username.lower()}"
 
     def suggested_filename(self) -> str:
@@ -407,7 +410,7 @@ class Settings:
 
 
 def default_rdp_dir() -> str:
-    """Thư mục mstsc mặc định lưu file .rdp (Windows dùng Documents)."""
+    """The default directory for .rdp files (Windows uses Documents)."""
     for var in ("XDG_DOCUMENTS_DIR",):
         p = os.environ.get(var)
         if p and os.path.isdir(p):

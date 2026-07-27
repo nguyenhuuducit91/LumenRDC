@@ -1,13 +1,13 @@
-"""Lưu mật khẩu vào keyring của desktop.
+"""Store passwords in the desktop keyring.
 
-Windows để mật khẩu trong Credential Manager dưới tên ``TERMSRV/<host>``;
-tương đương trên Linux là libsecret (gnome-keyring, kwallet qua Secret
-Service). Ta dùng đúng cơ chế đó thay vì tự mã hoá, để mật khẩu được khoá
-theo phiên đăng nhập của người dùng.
+Windows keeps passwords in Credential Manager under ``TERMSRV/<host>``; the
+Linux equivalent is libsecret (gnome-keyring, kwallet via the Secret Service).
+We use that mechanism instead of rolling our own encryption, so the password is
+locked to the user's login session.
 
-Khoá ``password 51`` trong file .rdp là blob DPAPI của Windows: chỉ máy
-Windows sinh ra nó mới giải được. Ta không đọc, không ghi, chỉ giữ nguyên
-khi round-trip (:mod:`~lumenrdc_app.rdpfile` lo việc đó).
+The ``password 51`` key in a .rdp file is Windows' DPAPI blob: only the Windows
+machine that produced it can decrypt it. We neither read nor write it, only
+preserve it on round-trip (:mod:`~lumenrdc_app.rdpfile` handles that).
 """
 
 from __future__ import annotations
@@ -20,18 +20,18 @@ from .settings import Settings
 
 SCHEMA_NAME = f"{APP_ID}.Credential"
 
-# Schema của bản 0.x. Chỉ dùng để đọc: mật khẩu lưu trước khi đổi tên dự án
-# vẫn phải tìm ra được, không thì người dùng tưởng mất hết.
+# The 0.x schema. Read-only: passwords saved before the project rename must
+# still be found, otherwise the user thinks they're all gone.
 LEGACY_SCHEMA_NAME = f"{LEGACY_ID}.Credential"
 
-_secret = None          # module gi.repository.Secret, nạp trễ
+_secret = None          # the gi.repository.Secret module, loaded lazily
 _schema = None
 _legacy_schema = None
 _probed = False
 
 
 def _load_secret():
-    """Nạp libsecret một lần; trả về None nếu máy không có."""
+    """Load libsecret once; return None if the machine doesn't have it."""
     global _secret, _schema, _probed
     if _probed:
         return _secret
@@ -58,7 +58,7 @@ def _load_secret():
 
 
 def _attrs(st: Settings) -> dict[str, str]:
-    # Chuẩn hoá chữ thường để "SERVER" và "server" không thành hai mục riêng.
+    # Normalize to lowercase so "SERVER" and "server" aren't two separate entries.
     return {
         "server": st.host.lower(),
         "user": st.username.lower(),
@@ -72,18 +72,18 @@ def _label(st: Settings) -> str:
 
 
 def is_available() -> bool:
-    """Có chỗ nào lưu được mật khẩu lâu dài không."""
+    """Whether there is anywhere to store a password long-term."""
     return _load_secret() is not None or shutil.which("secret-tool") is not None
 
 
 # --------------------------------------------------------------------------
-# API chính — mọi hàm đều nuốt lỗi keyring và coi như "không lưu được",
-# vì hỏng keyring không đáng để chặn người dùng kết nối.
+# Main API — every function swallows keyring errors and treats them as
+# "couldn't store", because a broken keyring isn't worth blocking a connection.
 # --------------------------------------------------------------------------
 
 
 def load(st: Settings) -> str | None:
-    """Mật khẩu đã lưu cho kết nối này, hoặc None."""
+    """The saved password for this connection, or None."""
     if not st.host or not st.username:
         return None
     Secret = _load_secret()
@@ -99,7 +99,7 @@ def load(st: Settings) -> str | None:
 
 
 def save(st: Settings, password: str) -> bool:
-    """Lưu mật khẩu; True nếu thành công."""
+    """Store the password; True on success."""
     if not st.host or not st.username or password is None:
         return False
     Secret = _load_secret()
@@ -121,7 +121,7 @@ def save(st: Settings, password: str) -> bool:
 
 
 def delete(st: Settings) -> bool:
-    """Xoá mật khẩu đã lưu (nút "delete credentials" của mstsc)."""
+    """Delete the saved password (mstsc's "delete credentials" button)."""
     if not st.host:
         return False
     Secret = _load_secret()
@@ -138,10 +138,10 @@ def has_saved(st: Settings) -> bool:
 
 
 def _migrate_legacy(st: Settings) -> str | None:
-    """Tìm mật khẩu do bản 0.x lưu, thấy thì chép sang schema mới.
+    """Find a password saved by the 0.x build and, if found, copy it to the new schema.
 
-    Chép chứ không chuyển: mục cũ để nguyên cho ai còn cài song song bản cũ,
-    và xoá nhầm mật khẩu thì không lấy lại được.
+    Copy, not move: the old entry is left in place for anyone still running the
+    old build alongside, and a wrongly deleted password can't be recovered.
     """
     if _secret is None or _legacy_schema is None:
         return None
@@ -156,7 +156,7 @@ def _migrate_legacy(st: Settings) -> str | None:
 
 
 # --------------------------------------------------------------------------
-# Đường lui: gọi secret-tool khi không có binding Python cho libsecret
+# Fallback: call secret-tool when there's no Python binding for libsecret
 # --------------------------------------------------------------------------
 
 
@@ -181,7 +181,7 @@ def _secret_tool_lookup(attrs: dict[str, str]) -> str | None:
         return None
     if proc.returncode != 0:
         return None
-    # secret-tool in ra đúng mật khẩu, không thêm xuống dòng.
+    # secret-tool prints the password exactly, with no trailing newline added.
     return proc.stdout or None
 
 

@@ -1,17 +1,17 @@
-"""Đọc/ghi file .rdp theo đúng format của Microsoft Remote Desktop Connection.
+"""Read/write .rdp files in Microsoft Remote Desktop Connection's exact format.
 
-Format: mỗi dòng là ``key:type:value`` với type thuộc {s, i, b}.
+Format: each line is ``key:type:value`` with type in {s, i, b}.
 
-  s  chuỗi
-  i  số nguyên
-  b  dữ liệu nhị phân, hex hoặc base64 (ta giữ nguyên văn, không diễn giải)
+  s  string
+  i  integer
+  b  binary data, hex or base64 (we keep it verbatim, without interpreting it)
 
-mstsc.exe ghi file bằng UTF-16 little-endian có BOM, xuống dòng CRLF.
-Ta ghi y hệt để file mở được trên Windows; khi đọc thì chấp nhận cả
-UTF-8 (nhiều công cụ khác sinh ra file UTF-8).
+mstsc.exe writes files as UTF-16 little-endian with a BOM and CRLF line endings.
+We write them identically so the file opens on Windows; when reading we also
+accept UTF-8 (many other tools produce UTF-8 files).
 
-Nguyên tắc round-trip: mọi key không nhận diện được đều giữ nguyên theo
-đúng thứ tự xuất hiện, để mở lại trên Windows không mất dữ liệu.
+Round-trip principle: every unrecognized key is preserved in its original
+order, so reopening on Windows loses no data.
 """
 
 from __future__ import annotations
@@ -19,8 +19,8 @@ from __future__ import annotations
 import codecs
 from collections import OrderedDict
 
-# Thứ tự key mstsc.exe xuất ra khi bấm "Save As...". Giữ đúng thứ tự này
-# giúp diff giữa file ta ghi và file Windows ghi sạch sẽ.
+# The key order mstsc.exe writes when you press "Save As...". Keeping this order
+# makes the diff between a file we write and one Windows writes clean.
 MSTSC_KEY_ORDER = [
     "screen mode id",
     "use multimon",
@@ -106,22 +106,22 @@ VALID_TYPES = ("s", "i", "b")
 
 
 class RdpParseError(ValueError):
-    """File .rdp không hợp lệ."""
+    """Invalid .rdp file."""
 
 
 class RdpFile:
-    """Nội dung một file .rdp, giữ nguyên thứ tự và mọi key lạ.
+    """The contents of a .rdp file, preserving order and every unknown key.
 
-    Truy cập giá trị qua ``get_int`` / ``get_str`` / ``set_int`` / ``set_str``;
-    key luôn được chuẩn hoá về chữ thường (mstsc không phân biệt hoa thường).
+    Access values via ``get_int`` / ``get_str`` / ``set_int`` / ``set_str``;
+    keys are always normalized to lowercase (mstsc is case-insensitive).
     """
 
     def __init__(self):
-        # key thường -> (key gốc như trong file, type, value dạng chuỗi)
+        # lowercase key -> (original key as in the file, type, value string)
         self._entries: "OrderedDict[str, tuple[str, str, str]]" = OrderedDict()
         self.path: str | None = None
 
-    # ---------------------------------------------------------------- đọc
+    # ---------------------------------------------------------------- read
 
     @staticmethod
     def _decode(raw: bytes) -> str:
@@ -131,7 +131,7 @@ class RdpFile:
             return raw[len(codecs.BOM_UTF16_BE):].decode("utf-16-be", "replace")
         if raw.startswith(codecs.BOM_UTF8):
             return raw[len(codecs.BOM_UTF8):].decode("utf-8", "replace")
-        # Không BOM: đoán UTF-16LE nếu thấy nhiều byte NUL xen kẽ.
+        # No BOM: guess UTF-16LE if there are many interleaved NUL bytes.
         head = raw[:512]
         if head and head.count(b"\x00") > len(head) // 3:
             return raw.decode("utf-16-le", "replace")
@@ -146,7 +146,7 @@ class RdpFile:
                 continue
             parts = line.split(":", 2)
             if len(parts) != 3:
-                # Dòng rác — bỏ qua thay vì làm hỏng cả file, giống mstsc.
+                # A garbage line — skip it rather than break the whole file, like mstsc.
                 continue
             key, typ, value = parts
             key = key.strip()
@@ -164,10 +164,10 @@ class RdpFile:
         f.path = path
         return f
 
-    # ----------------------------------------------------------------- ghi
+    # ----------------------------------------------------------------- write
 
     def dumps(self) -> str:
-        """Sinh nội dung file, sắp theo thứ tự mstsc, key lạ đẩy xuống cuối."""
+        """Produce the file contents, in mstsc order, unknown keys pushed to the end."""
         def sort_key(item):
             lower = item[0]
             return (_ORDER_INDEX.get(lower, len(MSTSC_KEY_ORDER)), lower)
@@ -180,7 +180,7 @@ class RdpFile:
         return "\r\n".join(lines) + "\r\n"
 
     def dump(self, path: str, encoding: str = "utf-16-le") -> None:
-        """Ghi ra đĩa. Mặc định UTF-16LE + BOM giống hệt mstsc.exe."""
+        """Write to disk. Defaults to UTF-16LE + BOM, exactly like mstsc.exe."""
         text = self.dumps()
         if encoding == "utf-16-le":
             raw = codecs.BOM_UTF16_LE + text.encode("utf-16-le")
@@ -192,7 +192,7 @@ class RdpFile:
             fh.write(raw)
         self.path = path
 
-    # ------------------------------------------------------------ truy cập
+    # ------------------------------------------------------------ access
 
     def __contains__(self, key: str) -> bool:
         return key.lower() in self._entries
@@ -201,7 +201,7 @@ class RdpFile:
         return self._entries.keys()
 
     def items(self):
-        """Sinh (key gốc, type, value) theo thứ tự hiện tại."""
+        """Yield (original key, type, value) in the current order."""
         return list(self._entries.values())
 
     def raw(self, key: str, default=None) -> str | None:
@@ -249,7 +249,7 @@ class RdpFile:
     def _set(self, key: str, typ: str, value: str) -> None:
         lower = key.lower()
         existing = self._entries.get(lower)
-        # Giữ nguyên cách viết hoa/thường của key có sẵn trong file gốc.
+        # Keep the capitalization of a key already present in the original file.
         orig = existing[0] if existing else key
         self._entries[lower] = (orig, typ, value)
 

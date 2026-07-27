@@ -1,4 +1,4 @@
-"""Tham số dòng lệnh kiểu mstsc và cách chúng đè lên file .rdp."""
+"""mstsc-style command-line arguments and how they override the .rdp file."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ class ParseTest(unittest.TestCase):
         opts = cli.parse(["/v:pc", "/w:1920", "/h:1080"])
         self.assertEqual((opts.width, opts.height), (1920, 1080))
         with self.assertRaises(cli.CliError):
-            cli.parse(["/w:1920"])           # thiếu /h
+            cli.parse(["/w:1920"])           # missing /h
         with self.assertRaises(cli.CliError):
             cli.parse(["/w:0", "/h:0"])
 
@@ -39,14 +39,14 @@ class ParseTest(unittest.TestCase):
     def test_restricted_admin(self):
         opts = cli.parse(["/restrictedAdmin"])
         self.assertTrue(opts.restricted_admin)
-        self.assertFalse(opts.prompt)              # không nhầm với /prompt
+        self.assertFalse(opts.prompt)              # not confused with /prompt
 
     def test_file_argument(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "conn.rdp")
             open(path, "w").close()
             self.assertEqual(cli.parse([path]).path, path)
-            # Đường dẫn tuyệt đối cũng bắt đầu bằng "/" như tham số của mstsc.
+            # An absolute path also starts with "/" like an mstsc argument.
             self.assertEqual(cli.parse(["/edit", path]).path, path)
             self.assertTrue(cli.parse(["/edit", path]).edit)
             self.assertFalse(cli.parse(["/edit", path]).auto_connect)
@@ -69,7 +69,7 @@ class ParseTest(unittest.TestCase):
 
 
 class OverrideTest(unittest.TestCase):
-    """Tham số dòng lệnh phải thắng giá trị đọc từ file, giống mstsc."""
+    """Command-line arguments must beat the values read from the file, like mstsc."""
 
     def _apply(self, argv):
         from lumenrdc_app.settings import Settings
@@ -111,7 +111,7 @@ class OverrideTest(unittest.TestCase):
 
 
 class SettingsHelperTest(unittest.TestCase):
-    """Vài chỗ dễ sai trong model: tách host/cổng và tên đăng nhập."""
+    """A few error-prone spots in the model: splitting host/port and the user name."""
 
     def _st(self, address):
         from lumenrdc_app.settings import Settings
@@ -149,7 +149,7 @@ class SettingsHelperTest(unittest.TestCase):
         self.assertTrue(all(st.get_effect(i) for i in range(7)))
 
     def test_effect_inversion(self):
-        """Khoá "disable ..." lưu ngược nghĩa với ô tick."""
+        """A "disable ..." key is stored with the inverse meaning of the checkbox."""
         st = self._st("pc")
         st.set_effect(0, True)                      # Desktop background
         self.assertEqual(st.rdp.get_int("disable wallpaper"), 0)
