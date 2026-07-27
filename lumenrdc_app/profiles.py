@@ -23,6 +23,27 @@ from .settings import Settings
 # Characters safe for a file name; everything else is replaced with "_".
 _UNSAFE = re.compile(r"[^a-z0-9._-]+")
 
+# hosts() reads and parses *every* profile on disk, and the Computer drop-down is
+# refilled on each settings reload — twice, once for the simple panel and once
+# for the General tab. That is linear in the number of machines on a path the
+# user notices. Cache it, keyed on the directory's own mtime so a profile added
+# by another instance is still picked up; save()/delete() invalidate explicitly,
+# because rewriting an existing file leaves the directory's mtime untouched.
+_hosts_cache: tuple[str, int, list[str]] | None = None
+
+
+def _dir_mtime_ns() -> int:
+    try:
+        return os.stat(profiles_dir()).st_mtime_ns
+    except OSError:
+        return -1
+
+
+def invalidate() -> None:
+    """Forget the cached machine list, so the next :func:`hosts` rereads the disk."""
+    global _hosts_cache
+    _hosts_cache = None
+
 
 def profiles_dir() -> str:
     return os.path.join(config_dir(), "profiles")
@@ -58,6 +79,7 @@ def save(st: Settings) -> bool:
         keep = st.rdp.path
         st.rdp.dump(path_for(host))
         st.rdp.path = keep
+        invalidate()
         return True
     except OSError:
         return False
@@ -81,6 +103,7 @@ def load(host: str) -> Settings | None:
 def delete(host: str) -> bool:
     try:
         os.remove(path_for(host))
+        invalidate()
         return True
     except OSError:
         return False
@@ -88,6 +111,19 @@ def delete(host: str) -> bool:
 
 def hosts() -> list[str]:
     """The machines that have a profile, most recently saved first."""
+    global _hosts_cache
+    # The directory is part of the key, not just its mtime: a missing directory
+    # has no mtime at all, so two different empty config dirs would otherwise
+    # look identical and share one answer.
+    directory, mtime = profiles_dir(), _dir_mtime_ns()
+    if _hosts_cache is not None and _hosts_cache[:2] == (directory, mtime):
+        return list(_hosts_cache[2])
+    found = _scan_hosts()
+    _hosts_cache = (directory, mtime, found)
+    return list(found)
+
+
+def _scan_hosts() -> list[str]:
     try:
         entries = os.listdir(profiles_dir())
     except OSError:

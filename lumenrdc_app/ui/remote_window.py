@@ -57,14 +57,24 @@ def _x11_window_class():
     return GdkX11.X11Window
 
 
-def _xprop(*args: str) -> str:
+def _xprop_query(*args: str) -> tuple[bool, str]:
+    """(the window still exists, the property text).
+
+    ``xprop`` exits non-zero with a BadWindow error once the window is gone, which
+    is how :meth:`RemoteWindow.snapshot` can tell "closed" from "open with no
+    state set" — a live window without the property still exits zero.
+    """
     try:
         proc = subprocess.run(
             ["xprop", *args], capture_output=True, text=True, timeout=_XPROP_TIMEOUT
         )
     except (OSError, subprocess.SubprocessError):
-        return ""
-    return proc.stdout if proc.returncode == 0 else ""
+        return False, ""
+    return proc.returncode == 0, proc.stdout if proc.returncode == 0 else ""
+
+
+def _xprop(*args: str) -> str:
+    return _xprop_query(*args)[1]
 
 
 def _client_list() -> list[int]:
@@ -138,12 +148,15 @@ class RemoteWindow:
     def snapshot(self) -> tuple[bool, bool, bool]:
         """(alive, minimized, fullscreen).
 
-        Read in one pass: querying each property separately would be another
-        ``xprop`` process, and this function runs periodically for the whole session.
+        **One** ``xprop`` process, not two. This runs on a timer for the entire
+        length of a session, so the earlier "is it in _NET_CLIENT_LIST, and then
+        what is its state" pair doubled the process count for the whole session.
+        Whether the window is alive already falls out of the state query: ``xprop``
+        fails with BadWindow once it's gone.
         """
-        if self.xid not in _client_list():
+        alive, state = _xprop_query("-id", hex(self.xid), "_NET_WM_STATE")
+        if not alive:
             return False, False, False
-        state = self._state()
         return (
             True,
             "_NET_WM_STATE_HIDDEN" in state,

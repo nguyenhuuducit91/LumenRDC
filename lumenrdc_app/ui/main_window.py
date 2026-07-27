@@ -41,6 +41,24 @@ MAX_AUTH_ATTEMPTS = 3
 # The red line in the credential dialog when the server refuses, verbatim from mstsc.
 AUTH_FAILED_MESSAGE = "The credentials did not work. Please try again."
 
+# How often to re-read the state of the window FreeRDP opened for itself. Each
+# round is an xprop process and runs for the whole session, so this is deliberately
+# slow: it only has to notice a minimise or a full-screen toggle.
+REMOTE_POLL_SECONDS = 2
+
+# How long the connection dialog stays up after Connect while waiting for
+# FreeRDP's own window to appear, when there is no way to detect it. Long enough
+# that a normal handshake finishes first, short enough not to sit over the session.
+CONNECTING_FALLBACK_SECONDS = 4
+
+# How long a session status ("Attempting to reconnect…") stays on the connection
+# bar after the last line about it. FreeRDP announces that it is retrying but
+# never announces that it succeeded, so silence is the only signal there is: once
+# the lines stop, the reconnect either worked or the session is gone. Long enough
+# to outlast the gap between two retries, short enough that a bar reading
+# "reconnecting" is never lying for long.
+SESSION_STATUS_LINGER_SECONDS = 10
+
 
 
 
@@ -86,6 +104,9 @@ class MainWindow(Gtk.ApplicationWindow):
         self.info.set_show_close_button(True)
         self._update_url: str | None = None      # the update bar's "View" link
         self._update_button = None               # the "View" button, added once
+        self._info_timeout: int | None = None    # the running auto-hide countdown
+        self._connecting_hide: int | None = None  # deferred hide while a session starts
+        self._status_timeout: int | None = None  # countdown to clearing the session status
         root.pack_start(self.info, False, False, 0)
 
         root.pack_start(self._build_header(), False, False, 0)
@@ -166,7 +187,13 @@ class MainWindow(Gtk.ApplicationWindow):
             button.set_label("Hide _Options")
             self.resize(*EXPANDED_SIZE)
         else:
-            self.store_settings()
+            # Store from the tabs explicitly, mirroring the branch above. Not
+            # store_settings(): that dispatches on options_shown, which the toggle
+            # has *already* flipped to False by the time this handler runs, so it
+            # would read the collapsed panel and throw away everything just typed
+            # in the tabs.
+            for tab, _title in self.tabs:
+                tab.store(self.settings)
             self.simple.load(self.settings)
             self.notebook.hide()
             self.notebook.set_no_show_all(True)
@@ -217,6 +244,35 @@ class MainWindow(Gtk.ApplicationWindow):
         finally:
             self._applying_profile = False
         return True
+
+    def apply_typed_host(self, host: str) -> bool:
+        """Same as :meth:`apply_profile`, for a machine name that was typed.
+
+        Picking a machine from the drop-down restored everything saved for it, but
+        typing the identical name restored nothing — so anyone who types faster
+        than they scroll silently connected with default settings and no saved
+        account. Only fires when the name actually changes, so it can never undo
+        edits made after the machine was chosen.
+        """
+        host = (host or "").strip()
+        if not host or self.public or self._applying_profile:
+            return False
+        if host.lower() == (self.settings.full_address or "").strip().lower():
+            return False
+        if not profiles.exists(host):
+            return False
+        return self.apply_profile(host)
+
+    def _visible_host(self) -> str:
+        """Whatever is in the Computer field of the panel currently on screen."""
+        combo = self.simple.computer
+        if self.options_shown:
+            for tab, _title in self.tabs:
+                candidate = getattr(tab, "computer", None)
+                if candidate is not None:
+                    combo = candidate
+                    break
+        return c.host_combo_text(combo)
 
     # ------------------------------------------------- profile / history management
 
@@ -296,11 +352,37 @@ class MainWindow(Gtk.ApplicationWindow):
         """A thin notification bar at the top of the window, auto-hiding after a few seconds."""
         self.info_label.set_text(message)
         self.info.set_message_type(Gtk.MessageType.INFO)
+        # The bar is shared with the "new version" banner, whose View button is
+        # added once and outlives it. Without hiding it here, an ordinary message
+        # like "Saved office.rdp." would come with a View button that opens a
+        # download page — a button that has nothing to do with what it sits next to.
+        self._hide_update_button()
         self.info.show()
         self.info_label.show()
-        GLib.timeout_add_seconds(6, self._hide_info, message)
+        self._arm_info_timeout(message)
+
+    def _hide_update_button(self) -> None:
+        self._update_url = None
+        if self._update_button is not None:
+            self._update_button.hide()
+
+    def _arm_info_timeout(self, message: str) -> None:
+        """Start the auto-hide countdown, replacing any countdown already running.
+
+        Each notification used to add its own timeout without cancelling the last,
+        so a burst of messages left several running and the bar disappeared on the
+        first one's schedule rather than the last one's.
+        """
+        self._cancel_info_timeout()
+        self._info_timeout = GLib.timeout_add_seconds(6, self._hide_info, message)
+
+    def _cancel_info_timeout(self) -> None:
+        if self._info_timeout is not None:
+            GLib.source_remove(self._info_timeout)
+            self._info_timeout = None
 
     def _hide_info(self, message: str) -> bool:
+        self._info_timeout = None
         if self.info_label.get_text() == message:
             self.info.hide()
         return False
@@ -314,6 +396,7 @@ class MainWindow(Gtk.ApplicationWindow):
                 Gtk.show_uri_on_window(self, self._update_url, Gtk.get_current_event_time())
             except Exception:
                 pass
+        self._cancel_info_timeout()
         bar.hide()
 
     def show_update_banner(self, version: str, url: str) -> None:
@@ -324,6 +407,9 @@ class MainWindow(Gtk.ApplicationWindow):
             self._update_button = self.info.add_button(
                 "View", self._RESPONSE_VIEW_UPDATE
             )
+        # This banner waits for the user; a countdown left over from an earlier
+        # notification would pull it away mid-read.
+        self._cancel_info_timeout()
         self.info_label.set_text(f"LumenRDC {version} is available.")
         self.info.set_message_type(Gtk.MessageType.INFO)
         self.info.show()
@@ -451,6 +537,11 @@ class MainWindow(Gtk.ApplicationWindow):
     def on_connect(self) -> None:
         if self._connecting or (self.session and self.session.is_running):
             return
+        # Pressing Enter in the Computer field goes straight here without ever
+        # firing focus-out, so this is the last chance to notice that the machine
+        # typed is one we have settings for. Must run before store_settings(),
+        # which overwrites the address we compare against.
+        self.apply_typed_host(self._visible_host())
         self.store_settings()
         st = self.settings
 
@@ -484,7 +575,9 @@ class MainWindow(Gtk.ApplicationWindow):
             return
 
         progress = _ProgressDialog(
-            self, f"Verifying the identity of {st.host}..."
+            self,
+            f"Verifying the identity of {st.host}...",
+            on_cancel=self._reset_connect,
         )
         host, port = st.host, st.port
         result: dict = {}
@@ -499,10 +592,12 @@ class MainWindow(Gtk.ApplicationWindow):
             GLib.idle_add(done)
 
         def done():
-            progress.close_now()
+            # Cancel already put the interface back; the socket just took its time
+            # noticing. Drop the answer on the floor rather than reopening dialogs
+            # over a user who has moved on.
             if progress.cancelled:
-                self._reset_connect()
                 return False
+            progress.close_now()
             self._on_certificate(result.get("cert"), result.get("error"))
             return False
 
@@ -659,7 +754,49 @@ class MainWindow(Gtk.ApplicationWindow):
         app = self.get_application()
         if app is not None:
             app.hold()
-        self.hide()
+
+        if parent_xid is not None:
+            # The embedded window is already up with its own spinner — nothing is
+            # gained by leaving the dialog on top of it.
+            self.hide()
+        else:
+            # FreeRDP opens its window only once the handshake is done. Hiding at
+            # this point leaves the screen empty for those seconds, so stay up and
+            # say what's happening until there is something to look at.
+            self._await_remote_window(st)
+
+    # -- waiting for FreeRDP's own window (non-embedded) ---------------------
+
+    def _await_remote_window(self, st: Settings) -> None:
+        """Keep the dialog up, saying what it is doing, until the session shows up."""
+        self.notify(f"Connecting to {st.host}...")
+        self._cancel_connecting_hide()
+        self._connecting_hide = GLib.timeout_add_seconds(
+            CONNECTING_FALLBACK_SECONDS, self._on_connecting_timeout
+        )
+
+    def _on_connecting_timeout(self) -> bool:
+        # Clear the id first: the source is destroying itself by returning False,
+        # so removing it again from _hide_for_session would be removing it twice.
+        self._connecting_hide = None
+        self._hide_for_session()
+        return False
+
+    def _on_remote_window_found(self) -> None:
+        """FreeRDP's window is on screen — the dialog has nothing left to say."""
+        self._hide_for_session()
+
+    def _hide_for_session(self) -> None:
+        self._cancel_connecting_hide()
+        # Only if a session is still running: if it failed in the meantime the
+        # dialog is back in the user's hands and must not be pulled away.
+        if self.session is not None:
+            self.hide()
+
+    def _cancel_connecting_hide(self) -> None:
+        if self._connecting_hide is not None:
+            GLib.source_remove(self._connecting_hide)
+            self._connecting_hide = None
 
     def _open_embedded_window(self, st: Settings) -> int | None:
         """Open the embedded session window and return the socket's XID, or None on failure."""
@@ -710,7 +847,8 @@ class MainWindow(Gtk.ApplicationWindow):
         self._remote = None
         self._remote_tries = 0
         # 500ms while still searching, to find the window quickly; once found,
-        # stretch to 1 second since each round is two xprop processes.
+        # stretch out — the state only changes when the user minimises or goes
+        # full screen, and each round costs an xprop process for the whole session.
         GLib.timeout_add(500, self._poll_remote_window)
 
     def _poll_remote_window(self) -> bool:
@@ -727,7 +865,8 @@ class MainWindow(Gtk.ApplicationWindow):
                 # ~15 seconds: enough for even a slow handshake, then stop polling.
                 return self._remote_tries < 30
             self._bar_window.show_bar()
-            GLib.timeout_add_seconds(1, self._poll_remote_window)
+            self._on_remote_window_found()
+            GLib.timeout_add_seconds(REMOTE_POLL_SECONDS, self._poll_remote_window)
             return False
 
         alive, minimised, fullscreen = self._remote.snapshot()
@@ -781,11 +920,60 @@ class MainWindow(Gtk.ApplicationWindow):
             self.session.stop()
 
     def _on_session_status(self, message: str) -> None:
-        # Called from Session's stderr-reading thread — hop to the main thread and
-        # show the notification bar. The main window is hidden while the session
-        # runs, but the InfoBar reappears when the session ends and the user
-        # returns; for an embedded session the bar is already on the session window.
-        GLib.idle_add(self.notify, message)
+        # Called from Session's stderr-reading thread — hop to the main thread.
+        GLib.idle_add(self._on_session_status_main, message)
+
+    def _on_session_status_main(self, message: str) -> bool:
+        """Report what the session is doing (an auto-reconnect, mainly).
+
+        This has to land on the connection bar floating over the session: the
+        connection dialog is hidden for the whole session, so a message left only
+        in its InfoBar is a message nobody sees until it's already stale.
+        """
+        for bar in self._session_bars():
+            bar.set_status(message)
+        self._arm_status_clear()
+        self.notify(message)
+        return False
+
+    def _arm_status_clear(self) -> None:
+        """Put the host name back once the status lines stop coming.
+
+        Without this the bar keeps saying "Attempting to reconnect…" for the rest
+        of a session that reconnected successfully seconds ago — there is no
+        "reconnected" line from FreeRDP to react to. Each new line pushes the
+        deadline back, so a long retry sequence never clears mid-way.
+        """
+        self._cancel_status_clear()
+        self._status_timeout = GLib.timeout_add_seconds(
+            SESSION_STATUS_LINGER_SECONDS, self._on_status_linger_done
+        )
+
+    def _on_status_linger_done(self) -> bool:
+        # Cleared first: returning False destroys the source, so cancelling it
+        # again inside _clear_session_status would be removing it twice.
+        self._status_timeout = None
+        self._clear_session_status()
+        return False
+
+    def _cancel_status_clear(self) -> None:
+        if self._status_timeout is not None:
+            GLib.source_remove(self._status_timeout)
+            self._status_timeout = None
+
+    def _session_bars(self) -> list:
+        """The connection bars currently drawn over a session, in either mode."""
+        bars = []
+        if self._session_window is not None:
+            bars.append(self._session_window.view.bar)
+        if self._bar_window is not None:
+            bars.append(self._bar_window.bar)
+        return bars
+
+    def _clear_session_status(self) -> None:
+        self._cancel_status_clear()
+        for bar in self._session_bars():
+            bar.set_status(None)
 
     def _on_session_exit(self, code: int, message: str | None) -> None:
         # Called from Session's background thread.
@@ -793,6 +981,13 @@ class MainWindow(Gtk.ApplicationWindow):
 
     def _on_session_exit_main(self, code: int, message: str | None) -> bool:
         self.session = None
+        # A session that ends before its window ever appeared would otherwise be
+        # followed by the deferred hide, taking the dialog away just as the user
+        # gets it back.
+        self._cancel_connecting_hide()
+        # The bars are about to be destroyed; a timer still holding a reference
+        # to them has nothing left to clear.
+        self._cancel_status_clear()
         self._close_embedded_window()
         self._reset_connect()
         app = self.get_application()
@@ -895,6 +1090,7 @@ class _SimplePanel(Gtk.Box):
         entry.set_activates_default(True)
         entry.set_placeholder_text("Example: computer.fabrikam.com")
         self.computer.connect("changed", self._on_computer_changed)
+        entry.connect("focus-out-event", self._on_computer_focus_out)
         c.attach_host_menu(self.computer, window)
         self.pack_start(c.field_row("_Computer:", self.computer, labels), False, False, 0)
 
@@ -936,13 +1132,30 @@ class _SimplePanel(Gtk.Box):
             return
         self.window.apply_profile(c.host_combo_text(combo))
 
+    def _on_computer_focus_out(self, *_args) -> bool:
+        """Leaving the field with a machine name typed by hand loads its profile.
+
+        Done on focus-out rather than on every keystroke: a name is only complete
+        once the user moves on, and reloading mid-word would fight the typing.
+        """
+        self.window.apply_typed_host(c.host_combo_text(self.computer))
+        return False
+
 
 class _ProgressDialog(Gtk.Dialog):
-    """A "working" dialog with a Cancel button, for waiting on a background task."""
+    """A "working" dialog with a Cancel button, for waiting on a background task.
 
-    def __init__(self, parent, message: str):
+    ``on_cancel`` runs the moment Cancel is pressed, not when the background work
+    finally notices. A TCP connection to an unreachable host takes the full
+    timeout to fail, and without this the dialog would vanish while Connect stayed
+    greyed out for another ten seconds — pressing Cancel has to give the interface
+    straight back.
+    """
+
+    def __init__(self, parent, message: str, *, on_cancel=None):
         super().__init__(title=APP_NAME, transient_for=parent, modal=True)
         self.cancelled = False
+        self._on_cancel = on_cancel
         self.set_deletable(False)
         self.add_button("_Cancel", Gtk.ResponseType.CANCEL)
         self.connect("response", self._on_response)
@@ -955,8 +1168,12 @@ class _ProgressDialog(Gtk.Dialog):
         self.get_content_area().add(body)
 
     def _on_response(self, _dialog, _response) -> None:
+        if self.cancelled:
+            return
         self.cancelled = True
-        self.hide()
+        self.destroy()
+        if self._on_cancel is not None:
+            self._on_cancel()
 
     def close_now(self) -> None:
         self.destroy()

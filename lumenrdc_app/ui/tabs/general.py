@@ -29,6 +29,9 @@ class GeneralTab(Gtk.Box):
         self.computer.get_child().set_activates_default(True)
         self.computer.get_child().set_placeholder_text("Example: computer.fabrikam.com")
         self.computer.connect("changed", self._on_computer_changed)
+        self.computer.get_child().connect(
+            "focus-out-event", self._on_computer_focus_out
+        )
         c.attach_host_menu(self.computer, host)
         logon.pack_start(c.field_row("_Computer:", self.computer, labels), False, False, 0)
 
@@ -87,7 +90,10 @@ class GeneralTab(Gtk.Box):
         c.fill_host_combo(self.computer, st.full_address)
         self.username.set_text(st.display_username)
         allowed = creds.is_available() and not self.host_window.public
-        self.save_creds.set_active(st.save_credentials or self._has_saved(st))
+        # Ask the keyring once and reuse the answer: both the check box and the
+        # "Forget" button below depend on it.
+        has_saved = self._has_saved(st)
+        self.save_creds.set_active(st.save_credentials or has_saved)
         self.save_creds.set_sensitive(allowed)
         if not allowed:
             self.save_creds.set_tooltip_text(
@@ -96,7 +102,7 @@ class GeneralTab(Gtk.Box):
                 else "This computer has no keyring service (libsecret), so "
                 "passwords cannot be saved."
             )
-        self._refresh_forget(st)
+        self._refresh_forget(st, has_saved)
 
     def refresh_hosts(self, current: str) -> None:
         c.fill_host_combo(self.computer, current)
@@ -118,11 +124,22 @@ class GeneralTab(Gtk.Box):
             return
         self.host_window.apply_profile(combo.get_child().get_text().strip())
 
+    def _on_computer_focus_out(self, *_args) -> bool:
+        """A machine name typed by hand also restores that machine's settings.
+
+        See ``MainWindow.apply_typed_host``: without this, only the drop-down
+        restored a profile and typing the same name got you defaults.
+        """
+        self.host_window.apply_typed_host(c.host_combo_text(self.computer))
+        return False
+
     def _has_saved(self, st: Settings) -> bool:
         return not self.host_window.public and creds.has_saved(st)
 
-    def _refresh_forget(self, st: Settings) -> None:
-        self.forget_creds.set_visible(self._has_saved(st))
+    def _refresh_forget(self, st: Settings, has_saved: bool | None = None) -> None:
+        if has_saved is None:
+            has_saved = self._has_saved(st)
+        self.forget_creds.set_visible(has_saved)
 
     def _on_forget_credentials(self, _button) -> None:
         st = self.host_window.settings

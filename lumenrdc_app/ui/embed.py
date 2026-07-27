@@ -25,6 +25,9 @@ from .. import backend as _backend
 # A long host name is truncated at the end rather than pushing the buttons off the bar.
 _ELLIPSIZE_END = Pango.EllipsizeMode.END
 
+# Gap between the spinner and its caption on the connecting placeholder.
+SPACING_LARGE = 12
+
 
 # These two functions live in lumenrdc_app.backend — that module doesn't import
 # gi, so __main__ can call it before GTK opens the display. Re-exported here so
@@ -122,6 +125,8 @@ class ConnectionBar(Gtk.Box):
         left.pack_start(self.pin, False, False, 0)
         self.pack_start(left, False, False, 0)
 
+        self._title = title
+        self._status: str | None = None
         self.title_label = Gtk.Label(label=title)
         self.title_label.set_ellipsize(_ELLIPSIZE_END)
         self.title_label.set_max_width_chars(60)
@@ -198,7 +203,32 @@ class ConnectionBar(Gtk.Box):
         return btn
 
     def set_title(self, title: str) -> None:
-        self.title_label.set_text(title)
+        self._title = title
+        if self._status is None:
+            self.title_label.set_text(title)
+            self.title_label.set_tooltip_text(title)
+
+    def set_status(self, message: str | None) -> None:
+        """Show a passing message where the host name normally is; None restores it.
+
+        This is the only place a running session can say anything. The connection
+        dialog is hidden for the whole session, so an auto-reconnect reported
+        there is reported to nobody — the bar floating over the session is what
+        the user is actually looking at.
+        """
+        self._status = message or None
+        text = self._status or self._title
+        self.title_label.set_text(text)
+        self.title_label.set_tooltip_text(text)
+        context = self.title_label.get_style_context()
+        if self._status is None:
+            context.remove_class("lumen-connection-status")
+        else:
+            context.add_class("lumen-connection-status")
+
+    @property
+    def status(self) -> str | None:
+        return self._status
 
     @property
     def pinned(self) -> bool:
@@ -384,6 +414,38 @@ class ConnectionBarWindow(Gtk.Window):
         self.reposition()
 
 
+class _ConnectingPlaceholder(Gtk.Box):
+    """What fills the session window until FreeRDP's own window arrives.
+
+    A spinner and the host name, nothing else — this is a waiting room, not a
+    screen to read. :meth:`finish` removes it; it never removes itself on a timer,
+    because a slow server should still look like it's working rather than like it
+    silently gave up.
+    """
+
+    def __init__(self, title: str):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=SPACING_LARGE)
+        self.set_halign(Gtk.Align.CENTER)
+        self.set_valign(Gtk.Align.CENTER)
+        self.get_style_context().add_class("lumen-connecting")
+
+        self.spinner = Gtk.Spinner()
+        self.spinner.set_size_request(32, 32)
+        self.spinner.start()
+        self.pack_start(self.spinner, False, False, 0)
+
+        self.label = Gtk.Label(label=f"Connecting to {title}...")
+        self.label.set_ellipsize(_ELLIPSIZE_END)
+        self.label.set_max_width_chars(60)
+        self.pack_start(self.label, False, False, 0)
+
+    def finish(self) -> None:
+        """The session is up: stop the spinner and get out of the way."""
+        self.spinner.stop()
+        self.hide()
+        self.set_no_show_all(True)
+
+
 class SessionView(Gtk.Box):
     """The container for the embedded session: just the FreeRDP window socket.
 
@@ -419,8 +481,20 @@ class SessionView(Gtk.Box):
         self.socket = Gtk.Socket()
         self.socket.set_hexpand(True)
         self.socket.set_vexpand(True)
-        self.pack_start(self.socket, True, True, 0)
 
+        # Between pressing Connect and FreeRDP plugging its window in there are a
+        # few seconds of handshake, and the socket is simply empty grey — the app
+        # looks stuck at the exact moment the user is least sure it worked. Put a
+        # spinner over it, in an overlay rather than a stack so the socket stays
+        # realized throughout (its XID has to exist before FreeRDP is launched).
+        overlay = Gtk.Overlay()
+        overlay.add(self.socket)
+        self.placeholder = _ConnectingPlaceholder(title)
+        overlay.add_overlay(self.placeholder)
+        self.pack_start(overlay, True, True, 0)
+
+        # FreeRDP's window is in: the session is really up, so stop saying "connecting".
+        self.socket.connect("plug-added", self._on_plug_added)
         # FreeRDP closed the child window -> the session ended.
         self.socket.connect("plug-removed", self._on_plug_removed)
 
@@ -439,6 +513,9 @@ class SessionView(Gtk.Box):
     def _disconnect(self) -> None:
         if self._on_disconnect is not None:
             self._on_disconnect(self)
+
+    def _on_plug_added(self, _socket) -> None:
+        self.placeholder.finish()
 
     def _on_plug_removed(self, _socket) -> bool:
         # Return True: keep the Gtk.Socket so we clean it up ourselves rather than it self-destructing.

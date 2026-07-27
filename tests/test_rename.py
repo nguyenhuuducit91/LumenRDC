@@ -25,7 +25,7 @@ class IdentityTest(unittest.TestCase):
         self.assertNotIn("vietis", lumenrdc_app.APP_ID.lower())
 
     def test_version(self):
-        self.assertEqual(lumenrdc_app.__version__, "1.0.2")
+        self.assertEqual(lumenrdc_app.__version__, "1.0.3")
 
     def test_wm_class_matches_desktop_file(self):
         # A mismatch makes the dock split our window and FreeRDP's into two icons.
@@ -109,11 +109,14 @@ class KeyringSchemaTest(unittest.TestCase):
         self.assertNotEqual(creds.SCHEMA_NAME, creds.LEGACY_SCHEMA_NAME)
 
     def test_migration_helper_exists(self):
-        # load() must call it, otherwise the old passwords become invisible.
+        # The lookup path must call it, otherwise the old passwords become
+        # invisible. load() delegates to _lookup(); what matters is that the
+        # migration is somewhere on the way to the keyring, not which function.
         self.assertTrue(callable(creds._migrate_legacy))
         import inspect
 
-        self.assertIn("_migrate_legacy", inspect.getsource(creds.load))
+        path = inspect.getsource(creds.load) + inspect.getsource(creds._lookup)
+        self.assertIn("_migrate_legacy", path)
 
 
 if __name__ == "__main__":

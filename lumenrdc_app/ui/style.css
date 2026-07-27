@@ -225,6 +225,18 @@ window.lumenrdc .lumen-connection-bar label.lumen-connection-title {
     padding: 0 10px;
 }
 
+/* A passing message ("Attempting to reconnect…") shown in place of the host name.
+ * Italic so a glance at the bar tells the two apart without reading the words. */
+window.lumenrdc .lumen-connection-bar label.lumen-connection-status {
+    font-style: italic;
+}
+
+/* The waiting room inside the session window, before FreeRDP's own window
+ * arrives. Deliberately quiet: it is replaced within seconds. */
+window.lumenrdc .lumen-connecting label {
+    color: #5d5d5d;
+}
+
 /* The bar's buttons round their bottom corners too, to match the strip's edge. */
 window.lumenrdc .lumen-connection-bar button.lumen-close {
     border-bottom-right-radius: 6px;

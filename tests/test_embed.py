@@ -235,6 +235,18 @@ class HiddenFullscreenButtonTest(unittest.TestCase):
         self.assertIsNotNone(bar.fullscreen_btn)
 
 
+def _descendants(widget) -> list:
+    """Every widget below ``widget``, at any depth."""
+    out = []
+    children = getattr(widget, "get_children", None)
+    if children is None:
+        return out
+    for child in children():
+        out.append(child)
+        out += _descendants(child)
+    return out
+
+
 class SessionWindowTest(unittest.TestCase):
     def setUp(self):
         self.Gtk = _gtk_or_skip()
@@ -250,10 +262,12 @@ class SessionWindowTest(unittest.TestCase):
         self.assertIn(
             self.window.view.bar, bar_window.get_children()
         )
-        # The socket is the only thing in the session window.
-        self.assertEqual(
-            self.window.view.get_children(), [self.window.view.socket]
-        )
+        # Nothing clickable shares a toplevel with the socket. The socket sits in
+        # an overlay (with the "connecting" spinner, which goes away as soon as
+        # FreeRDP plugs in), so check the bar is absent from the whole subtree
+        # rather than just from the immediate children.
+        self.assertNotIn(self.window.view.bar, _descendants(self.window.view))
+        self.assertIn(self.window.view.socket, _descendants(self.window.view))
 
     def test_fullscreen_state_comes_from_the_window_manager(self):
         """Don't self-count with a flag: the WM's events are the single source of truth."""

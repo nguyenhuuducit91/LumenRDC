@@ -44,6 +44,7 @@ class Application(Gtk.Application):
         elif self.options.auto_connect:
             GLib.idle_add(self.window.on_connect)
 
+        _warm_freerdp_cache()
         _maybe_check_updates(self.window)
 
     def do_startup(self) -> None:
@@ -51,6 +52,20 @@ class Application(Gtk.Application):
         GLib.set_application_name(APP_NAME)
         GLib.set_prgname(WM_CLASS)
         _install_css()
+
+
+def _warm_freerdp_cache() -> None:
+    """Probe FreeRDP in the background while the user is still typing a host name.
+
+    Both probes run subprocesses with a 10-second timeout, and without this they
+    would run on the main loop at the moment Connect is pressed — the worst
+    possible time. See :func:`lumenrdc_app.freerdp.warm_cache`.
+    """
+    import threading
+
+    from .. import freerdp
+
+    threading.Thread(target=freerdp.warm_cache, daemon=True).start()
 
 
 def _maybe_check_updates(window) -> None:

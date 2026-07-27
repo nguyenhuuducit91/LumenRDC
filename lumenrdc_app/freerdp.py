@@ -110,6 +110,29 @@ def supports(flag: str, binary: str | None = None) -> bool:
     return f"/{flag}" in text or f" {flag}:" in text or f" {flag} " in text
 
 
+def warm_cache() -> None:
+    """Probe the installed FreeRDP once, so nothing else has to wait for it.
+
+    Reading the help table and the version each launches a subprocess with a
+    10-second timeout, and both are looked up from the main loop on the way into a
+    session (:meth:`~lumenrdc_app.session.Session.start` and :func:`build_args`).
+    Left alone, the first connection of the session can stall the interface for as
+    long as those timeouts. Call this from a background thread at startup; every
+    error is swallowed, since this is only ever an optimisation.
+    """
+    from . import session as _session
+
+    try:
+        binary, _kind = find_binary()
+    except FreeRdpNotFound:
+        return
+    try:
+        _help_text(binary)
+        _session.probe_version(binary)
+    except Exception:
+        pass
+
+
 # --------------------------------------------------------------------------
 # Value mapping
 # --------------------------------------------------------------------------
