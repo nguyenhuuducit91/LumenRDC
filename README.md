@@ -12,9 +12,9 @@ in your desktop keyring, and FreeRDP does the protocol work.
 
 ![Platform](https://img.shields.io/badge/platform-Linux%20(GTK%203)-4c8fd0)
 ![Engine](https://img.shields.io/badge/engine-FreeRDP%202%20%7C%203-success)
-![Version](https://img.shields.io/badge/version-1.0.5-blue)
+![Version](https://img.shields.io/badge/version-1.0.6-blue)
 ![Package](https://img.shields.io/badge/package-.deb-orange)
-![Tests](https://img.shields.io/badge/tests-297%20passing-success)
+![Tests](https://img.shields.io/badge/tests-299%20passing-success)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Made in Vietnam](https://img.shields.io/badge/made%20in-Vietnam%20%F0%9F%87%BB%F0%9F%87%B3-red)
 
@@ -80,13 +80,13 @@ in your desktop keyring, and FreeRDP does the protocol work.
 
 ### Option A — download the `.deb` (no git, no build)
 
-**[⬇️ Download LumenRDC 1.0.5 (.deb)](https://github.com/nguyenhuuducit91/LumenRDC/releases/latest)**
+**[⬇️ Download LumenRDC 1.0.6 (.deb)](https://github.com/nguyenhuuducit91/LumenRDC/releases/latest)**
 
 Or from a terminal — two lines, nothing else needed:
 
 ```bash
-wget https://github.com/nguyenhuuducit91/LumenRDC/releases/download/v1.0.5/lumenrdc_1.0.5.deb
-sudo apt install ./lumenrdc_1.0.5.deb
+wget https://github.com/nguyenhuuducit91/LumenRDC/releases/download/v1.0.6/lumenrdc_1.0.6.deb
+sudo apt install ./lumenrdc_1.0.6.deb
 ```
 
 `apt` pulls in FreeRDP, GTK and the rest by itself. Then run `lumenrdc`, or find
@@ -94,14 +94,14 @@ sudo apt install ./lumenrdc_1.0.5.deb
 fingers already type that.
 
 > Use `apt install ./file.deb` — with the `./`. Without it apt looks for a *package named*
-> `lumenrdc_1.0.5.deb` in the archives and fails. `dpkg -i` also works but does not
+> `lumenrdc_1.0.6.deb` in the archives and fails. `dpkg -i` also works but does not
 > install dependencies; if you used it, run `sudo apt install -f` afterwards.
 
 **Verify what you downloaded** (optional):
 
 ```bash
-wget https://github.com/nguyenhuuducit91/LumenRDC/releases/download/v1.0.5/lumenrdc_1.0.5.deb.sha256
-sha256sum -c lumenrdc_1.0.5.deb.sha256      # -> lumenrdc_1.0.5.deb: OK
+wget https://github.com/nguyenhuuducit91/LumenRDC/releases/download/v1.0.6/lumenrdc_1.0.6.deb.sha256
+sha256sum -c lumenrdc_1.0.6.deb.sha256      # -> lumenrdc_1.0.6.deb: OK
 ```
 
 | | |
@@ -123,8 +123,8 @@ neither is touched by installing, updating or removing the package.
 ```bash
 git clone https://github.com/nguyenhuuducit91/LumenRDC.git
 cd LumenRDC
-./packaging/build-deb.sh          # -> dist/lumenrdc_1.0.5.deb
-sudo apt install ./dist/lumenrdc_1.0.5.deb
+./packaging/build-deb.sh          # -> dist/lumenrdc_1.0.6.deb
+sudo apt install ./dist/lumenrdc_1.0.6.deb
 ```
 
 Or build and install in one step: `./packaging/build-deb.sh --install`.

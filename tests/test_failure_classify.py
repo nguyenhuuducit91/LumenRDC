@@ -19,6 +19,23 @@ CAPS = (
 )
 
 
+class GraphicsPipelineTest(unittest.TestCase):
+    """GNOME Remote Desktop drops clients that don't advertise RDPGFX."""
+
+    def _args(self, bpp):
+        from lumenrdc_app.settings import Settings
+        st = Settings.new_default()
+        st.full_address = "pc"
+        st.session_bpp = bpp
+        return freerdp.build_args(st)
+
+    def test_gfx_requested_at_32_bpp(self):
+        self.assertIn("/gfx", self._args(32))
+
+    def test_no_gfx_below_32_bpp(self):
+        self.assertNotIn("/gfx", self._args(16))
+
+
 class ClassifyFailureTest(unittest.TestCase):
     def test_revoked_is_locked_not_retried(self):
         self.assertEqual(freerdp.classify_failure(147, REVOKED), freerdp.FAIL_ACCOUNT_LOCKED)

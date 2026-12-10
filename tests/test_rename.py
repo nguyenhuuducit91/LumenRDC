@@ -25,7 +25,7 @@ class IdentityTest(unittest.TestCase):
         self.assertNotIn("vietis", lumenrdc_app.APP_ID.lower())
 
     def test_version(self):
-        self.assertEqual(lumenrdc_app.__version__, "1.0.5")
+        self.assertEqual(lumenrdc_app.__version__, "1.0.6")
 
     def test_wm_class_matches_desktop_file(self):
         # A mismatch makes the dock split our window and FreeRDP's into two icons.

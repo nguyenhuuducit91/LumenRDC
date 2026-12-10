@@ -251,6 +251,14 @@ def build_args(
         a.append("+span")
 
     a.append(f"/bpp:{st.session_bpp}")
+    if st.session_bpp >= 32:
+        # Ask for the RDP8 graphics pipeline explicitly. xfreerdp3 3.33 stops
+        # advertising it once /bpp is given, and some servers require it:
+        # GNOME Remote Desktop logs "Client did not advertise support for the
+        # Graphics Pipeline" and drops the connection during the capability
+        # exchange. The pipeline only works at 32 bpp; Windows servers that
+        # lack it fall back to the classic path on their own.
+        a.append("/gfx")
 
     # FreeRDP refuses to enable both of these at once.
     if st.dynamic_resolution:
@@ -498,8 +506,10 @@ FAILURE_MESSAGES = {
     FAIL_CAPABILITIES: (
         "The remote computer ended the connection while the display settings "
         "were being agreed, right after you signed in.\n\n"
-        "Try again with fewer display features. In Show Options:\n"
-        "  • Display: untick \"Use all my monitors\", or pick 24-bit colour\n"
+        "Some servers, such as GNOME Remote Desktop on Ubuntu, require the "
+        "graphics pipeline, which needs 32-bit colour. In Show Options:\n"
+        "  • Display: choose Highest Quality (32 bit) colour, untick "
+        "\"Use all my monitors\"\n"
         "  • Experience: untick \"Persistent bitmap caching\"\n"
         "  • Local Resources: untick smart cards and printers"
     ),
