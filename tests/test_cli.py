@@ -141,6 +141,15 @@ class SettingsHelperTest(unittest.TestCase):
         self.assertEqual(st.domain, "")
         self.assertEqual(st.display_username, "jdoe@fabrikam.com")
 
+    def test_bare_username_clears_old_domain(self):
+        # Typing just "user" after a domain was saved must not turn into
+        # DOMAIN\user in the password prompt.
+        st = self._st("pc")
+        st.set_display_username("vietis.vn\\duc.nguyenhuu")
+        st.set_display_username("duc.nguyenhuu")
+        self.assertEqual((st.domain, st.username), ("", "duc.nguyenhuu"))
+        self.assertEqual(st.display_username, "duc.nguyenhuu")
+
     def test_experience_preset_follows_speed(self):
         st = self._st("pc")
         st.apply_experience_preset(S.CONN_MODEM)

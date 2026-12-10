@@ -462,11 +462,75 @@ def reconnect_status(line: str) -> str | None:
     return None
 
 
+# The exit code alone is not enough: when the domain controller refuses a
+# Kerberos logon, xfreerdp3 3.33 exits with 147 (transport failed), the same
+# code as an unreachable host. The reason is only in stderr, so look there.
+FAIL_ACCOUNT_LOCKED = "account-locked"
+FAIL_PASSWORD_EXPIRED = "password-expired"
+FAIL_BAD_PASSWORD = "bad-password"
+FAIL_CAPABILITIES = "capabilities"
+
+_FAILURE_PATTERNS = [
+    # Checked in order: a locked account often logs a bad-password line too.
+    (FAIL_ACCOUNT_LOCKED, re.compile(
+        r"credentials have been revoked|ACCOUNT_LOCKED_OUT|ACCOUNT_DISABLED"
+        r"|ACCOUNT_RESTRICTION|clients? credentials have been revoked", re.I)),
+    (FAIL_PASSWORD_EXPIRED, re.compile(
+        r"PASSWORD_EXPIRED|PASSWORD_MUST_CHANGE|Password has expired", re.I)),
+    (FAIL_BAD_PASSWORD, re.compile(
+        r"Preauthentication failed|LOGON_FAILURE|WRONG_PASSWORD"
+        r"|ERRCONNECT_AUTHENTICATION_FAILED", re.I)),
+    (FAIL_CAPABILITIES, re.compile(r"CAPABILITIES_EXCHANGE", re.I)),
+]
+
+FAILURE_MESSAGES = {
+    FAIL_ACCOUNT_LOCKED: (
+        "The account is locked out or disabled on the domain.\n\n"
+        "Don't try again yet: every attempt keeps the lock in place. Ask your "
+        "administrator to unlock it, or wait for the lockout period to pass."
+    ),
+    FAIL_PASSWORD_EXPIRED: (
+        "The password for this account has expired or must be changed.\n\n"
+        "Change it from a Windows computer (Ctrl+Alt+Del → Change a password) "
+        "or ask your administrator, then connect again."
+    ),
+    FAIL_BAD_PASSWORD: EXIT_CODES[EXIT_AUTH_FAILED],
+    FAIL_CAPABILITIES: (
+        "The remote computer ended the connection while the display settings "
+        "were being agreed, right after you signed in.\n\n"
+        "Try again with fewer display features. In Show Options:\n"
+        "  • Display: untick \"Use all my monitors\", or pick 24-bit colour\n"
+        "  • Experience: untick \"Persistent bitmap caching\"\n"
+        "  • Local Resources: untick smart cards and printers"
+    ),
+}
+
+
+def classify_failure(code: int, stderr_tail: str = "") -> str | None:
+    """A ``FAIL_*`` constant when stderr says why the session failed, else None."""
+    if code in NORMAL_EXIT_CODES:
+        return None
+    for kind, pattern in _FAILURE_PATTERNS:
+        if pattern.search(stderr_tail):
+            return kind
+    if code == EXIT_AUTH_FAILED:
+        return FAIL_BAD_PASSWORD
+    return None
+
+
+def is_bad_password(code: int, stderr_tail: str = "") -> bool:
+    """True when re-asking for the password makes sense (never for a locked account)."""
+    return classify_failure(code, stderr_tail) == FAIL_BAD_PASSWORD
+
+
 def describe_exit(code: int, stderr_tail: str = "") -> str | None:
     """Describe why the session ended; return None if it ended normally."""
     if code in NORMAL_EXIT_CODES:
         return None
-    if code < 0:
+    kind = classify_failure(code, stderr_tail)
+    if kind is not None:
+        message = FAILURE_MESSAGES[kind]
+    elif code < 0:
         # Popen.wait() returns -N when the process is killed by signal N.
         message = f"FreeRDP was terminated by signal {-code}."
     else:

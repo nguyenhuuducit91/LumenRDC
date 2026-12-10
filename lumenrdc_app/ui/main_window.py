@@ -664,8 +664,8 @@ class MainWindow(Gtk.ApplicationWindow):
                 return
             username, domain, password, remember = answer
             st.username = username
-            if domain:
-                st.domain = domain
+            # Always overwrite: a bare user name in the dialog means no domain.
+            st.domain = domain
             st.password = password
             st.save_credentials = remember and allow_save
             if not allow_save:
@@ -976,10 +976,18 @@ class MainWindow(Gtk.ApplicationWindow):
             bar.set_status(None)
 
     def _on_session_exit(self, code: int, message: str | None) -> None:
-        # Called from Session's background thread.
-        GLib.idle_add(self._on_session_exit_main, code, message)
+        # Called from Session's background thread. Classify here, while the
+        # session (and its stderr) is still at hand: FreeRDP 3 reports a
+        # refused Kerberos logon with a generic exit code.
+        session = self.session
+        bad_password = freerdp.is_bad_password(
+            code, session.stderr_tail if session is not None else ""
+        )
+        GLib.idle_add(self._on_session_exit_main, code, message, bad_password)
 
-    def _on_session_exit_main(self, code: int, message: str | None) -> bool:
+    def _on_session_exit_main(
+        self, code: int, message: str | None, bad_password: bool = False
+    ) -> bool:
         self.session = None
         # A session that ends before its window ever appeared would otherwise be
         # followed by the deferred hide, taking the dialog away just as the user
@@ -996,7 +1004,8 @@ class MainWindow(Gtk.ApplicationWindow):
         self.show()
         self.present()
         # Wrong password: mstsc re-asks immediately rather than showing a generic error screen.
-        if code == freerdp.EXIT_AUTH_FAILED and self._retry_credentials():
+        # A locked account is deliberately not re-asked: more tries keep it locked.
+        if bad_password and self._retry_credentials():
             return False
         if message:
             dialogs.show_error(self, "The remote session has ended", message)
@@ -1021,8 +1030,7 @@ class MainWindow(Gtk.ApplicationWindow):
 
         username, domain, password, remember = answer
         st.username = username
-        if domain:
-            st.domain = domain
+        st.domain = domain
         st.password = password
         st.save_credentials = remember and allow_save
         if allow_save:

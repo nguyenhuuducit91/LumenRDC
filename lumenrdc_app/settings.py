@@ -281,10 +281,11 @@ class Settings:
         if "\\" in value:
             self.domain, self.username = value.split("\\", 1)
         else:
-            # user@domain is a UPN — mstsc keeps it whole in username, domain empty.
+            # The field is the whole truth, as in mstsc: a bare "user" means no
+            # domain, so a domain left over from an earlier entry must not stick.
+            # user@domain is a UPN — kept whole in username, domain empty.
             self.username = value
-            if "@" in value:
-                self.domain = ""
+            self.domain = ""
 
     # ------------------------------------------------------------- Display
 

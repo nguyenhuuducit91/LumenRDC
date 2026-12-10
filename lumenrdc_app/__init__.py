@@ -17,7 +17,7 @@ Layout:
   ui        the GTK3 interface
 """
 
-__version__ = "1.0.3"
+__version__ = "1.0.4"
 APP_ID = "io.github.nguyenhuuducit91.LumenRDC"
 APP_BRAND = "LumenRDC"
 APP_NAME = "LumenRDC"
